@@ -1,7 +1,18 @@
 import type { ReactNode } from "react";
+import type { Metadata } from "next";
 import "./globals.css";
+import "./tm-unified.css";
 import AppShell from "../components/AppShell";
-import WelcomeSplash from "../components/WelcomeSplash";
+import ThemeProvider from "../components/ThemeProvider";
+import StartupIntro from "../components/StartupIntro";
+
+export const metadata: Metadata = {
+  title: "TraceMind",
+  applicationName: "TraceMind",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "TraceMind", statusBarStyle: "default" },
+  icons: { icon: "/tracemind-brain-logo.webp", apple: "/tracemind-brain-logo.webp" },
+};
 
 export default function RootLayout({
   children,
@@ -9,12 +20,27 @@ export default function RootLayout({
   children: ReactNode;
 }) {
   return (
-<html lang="en" data-scroll-behavior="smooth">
-        <body>
-        <WelcomeSplash>
-          <AppShell>{children}</AppShell>
-        </WelcomeSplash>
+    <html lang="en" data-scroll-behavior="smooth" data-tm-splash="active" suppressHydrationWarning>
+      <head>
+        <link rel="preload" href="/tracemind-ai-head.webp" as="image" type="image/webp" fetchPriority="high" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var p=location.pathname;var u=['/login','/signup','/forgot-password','/reset-password','/verify-email','/confirm','/auth'];var utility=u.some(function(x){return p===x||p.indexOf(x+'/')===0});if(utility){document.documentElement.dataset.tmSplashSkip='true';}})();`,
+          }}
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var root=document.documentElement;try{var t=localStorage.getItem('tracemind-theme')||'system';var m=window.matchMedia('(prefers-color-scheme: dark)');var resolved=t==='system'?(m.matches?'dark':'light'):t;root.dataset.theme=resolved;root.dataset.themePreference=t;}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body>
+        <ThemeProvider>
+          <StartupIntro>
+            <AppShell>{children}</AppShell>
+          </StartupIntro>
+        </ThemeProvider>
       </body>
     </html>
   );
-} 
+}

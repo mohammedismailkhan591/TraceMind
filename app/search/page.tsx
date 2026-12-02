@@ -237,20 +237,6 @@ export default function SearchPage() {
         {/* HEADER */}
         <header className="search-header">
           <div>
-            {/* UPDATED TRACEMIND LOGO */}
-            <Link
-              href="/"
-              className="brand"
-              aria-label="TraceMind home"
-            >
-              <span className="brand-icon">T</span>
-
-              <span className="brand-name">
-                <span className="brand-trace">Trace</span>
-                <span className="brand-mind">Mind</span>
-              </span>
-            </Link>
-
             <p className="eyebrow">
               YOUR PERSONAL MEMORY SPACE
             </p>
@@ -275,13 +261,16 @@ export default function SearchPage() {
         </header>
 
         {/* SEARCH */}
-        <section className="search-section">
+        <section className="search-section" role="search" aria-label="Search memories">
           <div className="search-box">
             <span
               className="search-icon"
               aria-hidden="true"
             >
-              ⌕
+              <svg viewBox="0 0 24 24" fill="none">
+                <circle cx="10.8" cy="10.8" r="6.6" />
+                <path d="m16 16 5 5" />
+              </svg>
             </span>
 
             <input
@@ -301,13 +290,12 @@ export default function SearchPage() {
                 onClick={() => setSearchQuery("")}
                 aria-label="Clear search"
               >
-                ×
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="m7 7 10 10M17 7 7 17" />
+                </svg>
               </button>
             )}
 
-            <span className="search-shortcut">
-              SEARCH
-            </span>
           </div>
 
           <div className="search-hint">
@@ -795,28 +783,45 @@ export default function SearchPage() {
           display: flex;
           align-items: center;
           gap: 14px;
-          min-height: 72px;
-          padding: 12px 17px 12px 22px;
-          border: 1px solid #e8e9f3;
-          border-radius: 19px;
-          background: var(--search-surface);
-          box-shadow: 0 8px 35px
-            rgba(35, 39, 78, 0.045);
+          min-height: 76px;
+          padding: 10px 13px;
+          border: 1px solid transparent;
+          border-radius: 20px;
+          background:
+            linear-gradient(135deg, var(--search-surface), var(--search-surface)) padding-box,
+            linear-gradient(115deg, rgba(103, 88, 232, .42), rgba(59, 130, 246, .12), rgba(124, 58, 237, .28)) border-box;
+          box-shadow: 0 14px 36px rgba(35, 39, 78, .08), inset 0 1px 0 rgba(255, 255, 255, .75);
           transition:
-            border-color 0.2s,
-            box-shadow 0.2s;
+            box-shadow 0.2s ease,
+            transform 0.2s ease;
         }
 
         .search-box:focus-within {
-          border-color: #aaa0ff;
-          box-shadow: 0 0 0 4px
-            rgba(103, 88, 232, 0.08);
+          background:
+            linear-gradient(135deg, var(--search-surface), var(--search-surface)) padding-box,
+            linear-gradient(115deg, var(--search-accent), #818cf8, #8b5cf6) border-box;
+          box-shadow: 0 0 0 4px rgba(103, 88, 232, .12), 0 16px 38px rgba(35, 39, 78, .12);
+          transform: translateY(-1px);
         }
 
         .search-icon {
+          display: grid;
+          flex: 0 0 46px;
+          place-items: center;
+          width: 46px;
+          height: 46px;
+          border: 1px solid rgba(103, 88, 232, .10);
+          border-radius: 15px;
+          background: var(--search-accent-light);
           color: var(--search-accent);
-          font-size: 33px;
-          line-height: 1;
+        }
+
+        .search-icon svg {
+          width: 22px;
+          height: 22px;
+          stroke: currentColor;
+          stroke-width: 1.8;
+          stroke-linecap: round;
         }
 
         .search-box input {
@@ -827,11 +832,19 @@ export default function SearchPage() {
           background: transparent;
           color: var(--search-text);
           font: inherit;
-          font-size: 15px;
+          font-size: 16px;
+          font-weight: 550;
+        }
+
+        html[data-theme="dark"] .trace-search-page .search-box input {
+          border: 0;
+          background: transparent;
+          color: var(--search-text);
         }
 
         .search-box input::placeholder {
-          color: #a0a6b5;
+          color: var(--search-muted);
+          opacity: .78;
         }
 
         .search-box input::-webkit-search-cancel-button {
@@ -842,26 +855,30 @@ export default function SearchPage() {
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 30px;
-          height: 30px;
+          width: 38px;
+          height: 38px;
           flex-shrink: 0;
-          border: none;
-          border-radius: 8px;
-          background: #f1f2f8;
-          color: #667085;
+          border: 1px solid var(--search-border);
+          border-radius: 12px;
+          background: var(--search-surface);
+          color: var(--search-muted);
           cursor: pointer;
-          font-size: 22px;
+          transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
         }
 
-        .search-shortcut {
-          flex-shrink: 0;
-          padding: 7px 10px;
-          border: 1px solid var(--search-border);
-          border-radius: 8px;
-          color: #9299aa;
-          font-size: 9px;
-          font-weight: 800;
-          letter-spacing: 1px;
+        .clear-search svg {
+          width: 17px;
+          height: 17px;
+          stroke: currentColor;
+          stroke-width: 1.8;
+          stroke-linecap: round;
+        }
+
+        .clear-search:hover {
+          border-color: var(--search-accent);
+          background: var(--search-accent-light);
+          color: var(--search-accent);
+          transform: scale(1.04);
         }
 
         .search-hint {
@@ -1310,22 +1327,21 @@ export default function SearchPage() {
           }
 
           .search-box {
-            min-height: 61px;
+            min-height: 64px;
             gap: 10px;
-            padding: 10px 12px;
-            border-radius: 14px;
+            padding: 8px 10px;
+            border-radius: 17px;
           }
 
           .search-icon {
-            font-size: 28px;
+            flex-basis: 42px;
+            width: 42px;
+            height: 42px;
+            border-radius: 13px;
           }
 
           .search-box input {
-            font-size: 13px;
-          }
-
-          .search-shortcut {
-            display: none;
+            font-size: 14px;
           }
 
           .filter-heading h2,

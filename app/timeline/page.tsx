@@ -63,7 +63,6 @@ function PublicTimelineLanding() {
   return (
     <main className="tm-public">
       <nav className="tm-nav" aria-label="Main navigation">
-        <Link href="/" className="tm-brand" aria-label="TraceMind home"><span className="tm-brand-mark">T</span><span>Trace<span>Mind</span></span></Link>
         <div className="tm-nav-links"><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#about">About</a></div>
         <div className="tm-nav-actions"><Link href="/login" className="tm-login-link">Log in</Link><Link href="/signup" className="tm-button tm-button-primary">Get started <span aria-hidden="true">↗</span></Link></div>
       </nav>
@@ -111,7 +110,10 @@ function PublicTimelineLanding() {
         <div className="tm-steps"><div className="tm-step"><span>01</span><div><strong>Capture</strong><p>Save the information you want to remember.</p></div><b>↗</b></div><div className="tm-step"><span>02</span><div><strong>Connect</strong><p>Keep your saved details together in one place.</p></div><b>⌘</b></div><div className="tm-step"><span>03</span><div><strong>Rediscover</strong><p>Return to your memories whenever you need them.</p></div><b>✦</b></div></div>
       </section>
 
-      <footer className="tm-footer"><Link href="/" className="tm-brand"><span className="tm-brand-mark">T</span><span>Trace<span>Mind</span></span></Link><p>Your personal memory, with a clearer path back.</p><Link href="/login" className="tm-footer-link">Already have an account? Log in →</Link></footer>
+      <footer className="tm-footer">
+        <p>Your personal memory, with a clearer path back.</p>
+        <Link href="/login" className="tm-footer-link">Already have an account? Log in →</Link>
+      </footer>
     </main>
   );
 }
@@ -424,7 +426,7 @@ const styles = `
   .tm-history-card { padding:15px; }
   .tm-history-card h3 { font-size:14px; }
   .tm-memory-summary { font-size:11px; }
-  .tm-view-memory { margin-left:0; }
+  .tm-view_memory { margin-left:0; }
 }
 @media (prefers-reduced-motion:reduce) {
   .tm-button,.tm-feature-card,.tm-history-card,.tm-preview-window,.tm-float-card { transition:none; animation:none; }

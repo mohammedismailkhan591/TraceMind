@@ -1,11 +1,11 @@
 "use client";
 
-import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactElement,
@@ -31,17 +31,41 @@ type AppShellProps = {
 
 type NavItem = {
   name: string;
-  href: Route;
+  href: string;
   icon: () => ReactElement;
 };
 
-const navigation: NavItem[] = [
-  { name: "Home", href: "/", icon: HomeIcon },
-  { name: "Search", href: "/search", icon: SearchIcon },
-  { name: "Capture", href: "/capture", icon: CaptureIcon },
-  { name: "Memories", href: "/memories", icon: MemoryIcon },
-  { name: "Timeline", href: "/timeline", icon: TimelineIcon },
-  { name: "Reminders", href: "/reminders", icon: ReminderIcon },
+const navigationGroups: Array<{ label: string; items: NavItem[] }> = [
+  {
+    label: "WORKSPACE",
+    items: [
+      { name: "Home", href: "/", icon: HomeIcon },
+      { name: "Search", href: "/search", icon: SearchIcon },
+      { name: "Capture", href: "/capture", icon: MemoryIcon },
+      { name: "Memories", href: "/memories", icon: MemoryIcon },
+    ],
+  },
+  {
+    label: "ORGANIZE",
+    items: [
+      { name: "Calendar", href: "/calendar", icon: CalendarIcon },
+      { name: "Action Items", href: "/action-items", icon: ActionIcon },
+      { name: "Opportunities", href: "/opportunities", icon: OpportunityIcon },
+    ],
+  },
+  {
+    label: "REFLECT",
+    items: [
+      { name: "Achievements", href: "/achievements", icon: AchievementIcon },
+      { name: "Timeline", href: "/timeline", icon: TimelineIcon },
+      { name: "Analytics", href: "/analytics", icon: AnalyticsIcon },
+      { name: "Reminders", href: "/reminders", icon: ReminderIcon },
+    ],
+  },
+  {
+    label: "ACCOUNT",
+    items: [{ name: "Settings", href: "/settings", icon: UserIcon }],
+  },
 ];
 
 export default function AppShell({ children }: AppShellProps) {
@@ -49,7 +73,12 @@ export default function AppShell({ children }: AppShellProps) {
   const router = useRouter();
 
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [profileName, setProfileName] = useState("");
+  const [profileAvatar, setProfileAvatar] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [themePreference, setThemePreference] = useState<"light" | "dark" | "system">("system");
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -61,13 +90,34 @@ export default function AppShell({ children }: AppShellProps) {
 
   const desktopNotificationRef = useRef<HTMLDivElement>(null);
   const mobileNotificationRef = useRef<HTMLDivElement>(null);
+  const mobileMoreRef = useRef<HTMLDivElement>(null);
+  const desktopAppearanceRef = useRef<HTMLDivElement>(null);
+  const mobileAppearanceRef = useRef<HTMLDivElement>(null);
+  const initialPathnameRef = useRef(pathname);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("tracemind-theme");
+    if (stored === "light" || stored === "dark" || stored === "system") setThemePreference(stored);
+    const syncPreference = (event: Event) => {
+      const theme = (event as CustomEvent<"light" | "dark" | "system">).detail;
+      if (theme === "light" || theme === "dark" || theme === "system") setThemePreference(theme);
+    };
+    window.addEventListener("tracemind-theme-updated", syncPreference);
+    return () => window.removeEventListener("tracemind-theme-updated", syncPreference);
+  }, []);
 
   const unreadCount = calculateUnreadCount(notifications);
 
   // Keep authentication state synchronized with Supabase.
   useEffect(() => {
+    const announceReady = () => {
+      document.documentElement.dataset.tracemindReady = "true";
+      window.dispatchEvent(new Event("tracemind-app-ready"));
+    };
+
     if (!isSupabaseConfigured()) {
       setSignedIn(false);
+      announceReady();
       return;
     }
 
@@ -92,6 +142,8 @@ export default function AppShell({ children }: AppShellProps) {
         }
       } catch {
         if (active) setSignedIn(false);
+      } finally {
+        if (active) announceReady();
       }
     };
 
@@ -112,7 +164,10 @@ export default function AppShell({ children }: AppShellProps) {
   }, []);
 
   // Close menus when the user navigates to another page.
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (pathname !== initialPathnameRef.current) {
+      initialPathnameRef.current = pathname;
+    }
     setMoreOpen(false);
     setNotificationsOpen(false);
   }, [pathname]);
@@ -219,8 +274,8 @@ export default function AppShell({ children }: AppShellProps) {
                   browserNotification.onclick = () => {
                     window.focus();
 
-                    if (incoming.link?.startsWith("/")) {
-                      router.push(incoming.link as Route);
+                    if (incoming.link?.startsWith("/") && !incoming.link.startsWith("//") && !incoming.link.includes("\\")) {
+                      router.push(incoming.link as never);
                     }
 
                     browserNotification.close();
@@ -294,23 +349,31 @@ export default function AppShell({ children }: AppShellProps) {
         desktopNotificationRef.current?.contains(target) ?? false;
       const insideMobile =
         mobileNotificationRef.current?.contains(target) ?? false;
+      const insideMore = mobileMoreRef.current?.contains(target) ?? false;
+      const insideAppearance =
+        (desktopAppearanceRef.current?.contains(target) ?? false) ||
+        (mobileAppearanceRef.current?.contains(target) ?? false);
 
       if (!insideDesktop && !insideMobile) {
         setNotificationsOpen(false);
       }
+      if (!insideMore) setMoreOpen(false);
+      if (!insideAppearance) setAppearanceOpen(false);
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setNotificationsOpen(false);
+        setMoreOpen(false);
+        setAppearanceOpen(false);
       }
     };
 
-    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("pointerdown", handleOutsideClick);
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("pointerdown", handleOutsideClick);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
@@ -358,9 +421,55 @@ export default function AppShell({ children }: AppShellProps) {
     setNotificationsOpen(false);
 
     if (notification.link?.startsWith("/")) {
-      router.push(notification.link as Route);
+      router.push(notification.link as never);
     }
   };
+
+  const handleSignOut = async () => {
+    const { error } = await createClient().auth.signOut();
+    if (error) {
+      console.error("Unable to sign out:", error);
+      return;
+    }
+    setMoreOpen(false);
+    router.replace("/login");
+  };
+
+  const selectTheme = async (theme: "light" | "dark" | "system") => {
+    setThemePreference(theme);
+    localStorage.setItem("tracemind-theme", theme);
+    const resolved = theme === "system"
+      ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : theme;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.dataset.themePreference = theme;
+    window.dispatchEvent(new CustomEvent("tracemind-theme-updated", { detail: theme }));
+    setAppearanceOpen(false);
+    if (signedIn !== true) return;
+    const supabase = createClient();
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return;
+    const { error } = await supabase.from("profiles").upsert({ id: data.user.id, theme }, { onConflict: "id" });
+    if (error) console.error("Could not persist theme preference:", error);
+  };
+
+  const renderAppearanceControl = (ref: React.RefObject<HTMLDivElement | null>) => (
+    <div className={styles.appearanceWrap} ref={ref}>
+      <button type="button" className={styles.appearanceButton} aria-label="Appearance" title="Appearance" aria-haspopup="menu" aria-expanded={appearanceOpen} onClick={() => { setNotificationsOpen(false); setAppearanceOpen((open) => !open); }}>
+        <AppearanceIcon />
+      </button>
+      {appearanceOpen && (
+        <div className={styles.appearanceMenu} role="menu" aria-label="Appearance">
+          <strong>Appearance</strong>
+          {(["light", "dark", "system"] as const).map((theme) => (
+            <button key={theme} type="button" role="menuitemradio" aria-checked={themePreference === theme} className={themePreference === theme ? styles.appearanceSelected : undefined} onClick={() => void selectTheme(theme)}>
+              <span className={styles.appearanceChoice}><ThemeOptionIcon theme={theme} />{theme[0].toUpperCase() + theme.slice(1)}</span>{themePreference === theme && <span aria-hidden="true">✓</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
   const markAllAsRead = async () => {
     const unreadNotifications = notifications.filter((item) => !item.is_read);
@@ -426,10 +535,6 @@ export default function AppShell({ children }: AppShellProps) {
       "/verify-email",
     ].includes(pathname) || pathname.startsWith("/auth");
 
-  const showMobileProfile = signedIn === true;
-
-  if (isAuthPage) return <>{children}</>;
-
   const renderNotificationControl = (
     ref: React.RefObject<HTMLDivElement | null>
   ) => (
@@ -446,7 +551,10 @@ export default function AppShell({ children }: AppShellProps) {
         }
         aria-expanded={notificationsOpen}
         aria-haspopup="dialog"
-        onClick={() => setNotificationsOpen((open) => !open)}
+        onClick={() => {
+          setAppearanceOpen(false);
+          setNotificationsOpen((open) => !open);
+        }}
       >
         <BellIcon />
 
@@ -612,40 +720,109 @@ export default function AppShell({ children }: AppShellProps) {
     </div>
   );
 
+  // Load and refresh the authenticated user's profile.
+  useEffect(() => {
+    if (signedIn !== true || !isSupabaseConfigured()) {
+      setProfileName("");
+      setProfileAvatar("");
+      setProfileEmail("");
+      return;
+    }
+
+    const supabase = createClient();
+    let active = true;
+
+    const loadProfile = async () => {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!active || !auth.user) return;
+
+      setProfileEmail(auth.user.email || "");
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("full_name, avatar_url")
+        .eq("id", auth.user.id)
+        .maybeSingle();
+
+      if (!active) return;
+      setProfileName(
+        profile?.full_name ||
+        auth.user.user_metadata?.full_name ||
+        auth.user.user_metadata?.name ||
+        ""
+      );
+
+      const avatarValue = profile?.avatar_url || "";
+      if (!avatarValue) {
+        setProfileAvatar("");
+        return;
+      }
+
+      let storagePath = "";
+      if (avatarValue.includes("/profile-avatars/")) {
+        storagePath = avatarValue.split("/profile-avatars/")[1] || "";
+      } else if (!/^https?:\/\//i.test(avatarValue)) {
+        storagePath = avatarValue;
+      }
+
+      if (storagePath) {
+        const { data: signed } = await supabase.storage
+          .from("profile-avatars")
+          .createSignedUrl(storagePath, 3600);
+        if (active) setProfileAvatar(signed?.signedUrl || "");
+      } else {
+        setProfileAvatar(avatarValue);
+      }
+    };
+
+    void loadProfile();
+    window.addEventListener("tracemind-profile-updated", loadProfile);
+
+    return () => {
+      active = false;
+      window.removeEventListener("tracemind-profile-updated", loadProfile);
+    };
+  }, [signedIn]);
+
+  if (isAuthPage) return <>{children}</>;
+
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar} aria-label="Main navigation">
-        <Link href="/" className={styles.brand} aria-label="TraceMind home">
-          <div className={styles.brandMark}>T</div>
+        <Link href="/" className={styles.brand} aria-label="TraceMind home" data-logo-root="true">
+          <div className={styles.brandMark} data-logo-part="mark"><img src="/tracemind-ai-head.webp" alt="" width={720} height={474} fetchPriority="high" /></div>
           <div className={styles.brandText}>
-            <strong>TraceMind</strong>
+            <strong data-logo-part="wordmark"><span className={styles.brandTrace}>Trace</span><span className={styles.brandMind}>Mind</span></strong>
             <span>Your memory workspace</span>
           </div>
         </Link>
 
         <nav className={styles.nav}>
-          <div className={styles.navLabel}>WORKSPACE</div>
+          {navigationGroups.map((group) => (
+            <div key={group.label}>
+              <div className={styles.navLabel}>{group.label}</div>
 
-          {navigation.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(item.href);
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`${styles.navItem} ${
-                  active ? styles.active : ""
-                }`}
-              >
-                <Icon />
-                <span>{item.name}</span>
-              </Link>
-            );
-          })}
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href as never}
+                    className={`${styles.navItem} ${
+                      active ? styles.active : ""
+                    }`}
+                  >
+                    <Icon />
+                    <span>{item.name}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
         <div className={styles.sidebarBottom}>
@@ -661,53 +838,85 @@ export default function AppShell({ children }: AppShellProps) {
           ) : (
             <Link href="/settings" className={styles.profileLink}>
               <div className={styles.profileIcon}>
-                <UserIcon />
+                {profileAvatar ? (
+                  <img src={profileAvatar} alt="" className={styles.profileAvatarImage} />
+                ) : (
+                  <span>{(profileName || profileEmail || "T").charAt(0).toUpperCase()}</span>
+                )}
               </div>
               <div className={styles.profileText}>
-                <strong>Settings</strong>
-                <span>Account &amp; preferences</span>
+                <strong>{profileName || "My Workspace"}</strong>
+                <span>Personal workspace</span>
               </div>
             </Link>
           )}
         </div>
       </aside>
 
-      {/* Desktop notification control */}
+      {/* Desktop notification controls */}
       <div className={styles.desktopNotificationArea}>
         {renderNotificationControl(desktopNotificationRef)}
+        {renderAppearanceControl(desktopAppearanceRef)}
       </div>
+      <Link href="/assistant" className={styles.desktopAssistantFloating} aria-label="AI Assistant" title="AI Assistant"><AssistantIcon /></Link>
 
       <header className={styles.mobileHeader}>
-        <Link href="/" className={styles.mobileBrand} aria-label="TraceMind home">
-          <span className={styles.mobileBrandMark}>T</span>
-          <span className={styles.mobileBrandText}>
-            TraceMind
-            <span>Your memory, found.</span>
-          </span>
-        </Link>
-
-        <div className={styles.mobileHeaderActions}>
-          {renderNotificationControl(mobileNotificationRef)}
-
-          <Link
-            href="/capture"
-            className={styles.mobileQuickCapture}
-            aria-label="Capture new information"
-          >
-            <CaptureIcon />
-            <span>Capture</span>
-          </Link>
-        </div>
+        {pathname === "/" ? (
+          <div className={styles.mobileHomeHeader}>
+            <Link href="/" className={styles.mobileHomeBrand} aria-label="TraceMind home" data-logo-root="true">
+              <span className={styles.mobileHomeBrandMark} data-logo-part="mark" aria-hidden="true"><img src="/tracemind-ai-head.webp" alt="" width={720} height={474} fetchPriority="high" /></span>
+              <span className={styles.mobileHomeBrandName} data-logo-part="wordmark"><span>Trace</span><span>Mind</span></span>
+            </Link>
+            <div className={styles.mobileHeaderActions}>
+              <Link href="/assistant" className={styles.mobileAssistantShortcut} aria-label="Open AI Assistant" title="AI Assistant">
+                <AssistantIcon />
+              </Link>
+              {renderNotificationControl(mobileNotificationRef)}
+              {renderAppearanceControl(mobileAppearanceRef)}
+            </div>
+            <Link href={signedIn ? "/settings" : "/"} className={styles.mobileHomeProfile} aria-label="Open profile and settings">
+              <span className={styles.mobileHomeAvatar}>
+                {profileAvatar ? (
+                  <img src={profileAvatar} alt="" className={styles.profileAvatarImage} />
+                ) : (
+                  (profileName || profileEmail || "T").split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()
+                )}
+              </span>
+              <span className={styles.mobileHomeProfileCopy}>
+                <small>{signedIn ? `Welcome back, ${(profileName || "").split(" ")[0] || "there"}` : "Welcome to TraceMind"}</small>
+                <strong>{profileName || (signedIn ? "My Workspace" : "Your memory, found")}</strong>
+                <span>Here's your workspace today.</span>
+              </span>
+            </Link>
+          </div>
+        ) : (
+          <>
+            <Link href="/" className={styles.mobileBrand} aria-label="TraceMind home" data-logo-root="true">
+              <span className={styles.mobileBrandMark} data-logo-part="mark"><img src="/tracemind-ai-head.webp" alt="" width={720} height={474} fetchPriority="high" /></span>
+              <span className={styles.mobileBrandText}>
+                <span className={styles.mobileBrandName} data-logo-part="wordmark"><span className={styles.brandTrace}>Trace</span><span className={styles.brandMind}>Mind</span></span>
+                <span>Your memory, found.</span>
+              </span>
+            </Link>
+            <div className={styles.mobileHeaderActions}>
+              <Link href="/assistant" className={styles.mobileAssistantShortcut} aria-label="Open AI Assistant" title="AI Assistant">
+                <AssistantIcon />
+              </Link>
+              {renderNotificationControl(mobileNotificationRef)}
+              {renderAppearanceControl(mobileAppearanceRef)}
+              <Link href="/capture" className={styles.mobileQuickCapture} aria-label="Capture new information">
+                <CaptureIcon />
+                <span>Capture</span>
+              </Link>
+            </div>
+          </>
+        )}
       </header>
 
       <main className={styles.content}>{children}</main>
 
       <nav
-        className={`${styles.mobileNav} ${
-          showMobileProfile
-            ? styles.mobileNavSignedIn
-            : styles.mobileNavSignedOut
-        }`}
+        className={styles.mobileNav}
         aria-label="Mobile navigation"
       >
         <Link
@@ -756,33 +965,19 @@ export default function AppShell({ children }: AppShellProps) {
           <span>Memories</span>
         </Link>
 
-        {showMobileProfile && (
-          <Link
-            href="/settings"
-            className={`${styles.mobileNavItem} ${
-              pathname.startsWith("/settings") ? styles.mobileNavActive : ""
-            }`}
-            aria-current={
-              pathname.startsWith("/settings") ? "page" : undefined
-            }
-          >
-            <UserIcon />
-            <span>Settings</span>
-          </Link>
-        )}
-
-        <div className={styles.mobileMoreWrap}>
+        <div className={styles.mobileMoreWrap} ref={mobileMoreRef}>
           <button
             type="button"
             className={`${styles.mobileNavItem} ${
-              moreOpen ||
-              pathname.startsWith("/timeline") ||
-              pathname.startsWith("/reminders") ||
-              pathname.startsWith("/settings")
+              moreOpen || pathname.startsWith("/assistant") ||
+              navigationGroups.slice(1).some((group) =>
+                group.items.some((item) => pathname.startsWith(item.href))
+              )
                 ? styles.mobileNavActive
                 : ""
             }`}
             aria-expanded={moreOpen}
+            aria-controls="mobile-more-navigation"
             aria-haspopup="true"
             onClick={() => setMoreOpen((open) => !open)}
           >
@@ -791,34 +986,61 @@ export default function AppShell({ children }: AppShellProps) {
           </button>
 
           {moreOpen && (
-            <div className={styles.mobileMoreMenu} role="menu">
-              <Link href="/timeline" role="menuitem">
-                <TimelineIcon />
-                <span>Timeline</span>
-              </Link>
+            <div
+              className={styles.mobileMoreMenu}
+              id="mobile-more-navigation"
+              aria-label="More navigation"
+            >
+              {navigationGroups.slice(1).map((group) => (
+                <section className={styles.mobileMoreGroup} key={group.label}>
+                  <h2>{group.label}</h2>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = pathname.startsWith(item.href);
 
-              <Link href="/reminders" role="menuitem">
-                <ReminderIcon />
-                <span>Reminders</span>
-              </Link>
+                    return (
+                      <Link
+                        href={item.href as never}
+                        key={item.href}
+                        className={active ? styles.mobileMoreActive : undefined}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setMoreOpen(false)}
+                      >
+                        <Icon />
+                        <span>{item.name}</span>
+                      </Link>
+                    );
+                  })}
+                  {group.label === "ACCOUNT" && signedIn === true && (
+                    <>
+                      <button type="button" className={styles.mobileSignOut} onClick={() => void handleSignOut()}>
+                        <SignOutIcon />
+                        <span>Sign Out</span>
+                      </button>
+                    </>
+                  )}
+                  {group.label === "ACCOUNT" && signedIn === false && (
+                    <div className={styles.mobileAuthLinks}>
+                      <Link href="/login" onClick={() => setMoreOpen(false)}>Log in</Link>
+                      <Link href="/signup" onClick={() => setMoreOpen(false)}>Create account</Link>
+                    </div>
+                  )}
+                </section>
+              ))}
 
-              {signedIn === false ? (
-                <>
-                  <Link href="/login" role="menuitem">
-                    <UserIcon />
-                    <span>Log in</span>
-                  </Link>
-                  <Link href="/signup" role="menuitem">
-                    <CaptureIcon />
-                    <span>Create account</span>
-                  </Link>
-                </>
-              ) : (
-                <Link href="/settings" role="menuitem">
-                  <UserIcon />
-                  <span>Settings</span>
+              <section className={styles.mobileMoreGroup}>
+                <h2>AI TOOLS</h2>
+                <Link
+                  href="/assistant"
+                  className={pathname.startsWith("/assistant") ? styles.mobileMoreActive : undefined}
+                  aria-current={pathname.startsWith("/assistant") ? "page" : undefined}
+                  onClick={() => setMoreOpen(false)}
+                >
+                  <AssistantIcon />
+                  <span>AI Assistant</span>
                 </Link>
-              )}
+              </section>
+
             </div>
           )}
         </div>
@@ -932,6 +1154,24 @@ function MoreIcon() {
   );
 }
 
+function AssistantIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18l-1.8-5.4L4.5 10.8 10.2 9 12 3.5Z" />
+      <path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" />
+    </svg>
+  );
+}
+
+function SignOutIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" />
+      <path d="M13 8l4 4-4 4M17 12H8" />
+    </svg>
+  );
+}
+
 function BellIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -939,6 +1179,16 @@ function BellIcon() {
       <path d="M10 21h4" />
     </svg>
   );
+}
+
+function AppearanceIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42" /></svg>;
+}
+
+function ThemeOptionIcon({ theme }: { theme: "light" | "dark" | "system" }) {
+  if (theme === "dark") return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" /></svg>;
+  if (theme === "system") return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2" /><path d="M8 22h8M12 18v4" /></svg>;
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42" /></svg>;
 }
 
 function CloseIcon() {
@@ -971,6 +1221,51 @@ function InfoIcon() {
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5M12 7h.01" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3.5" y="5.5" width="17" height="15" rx="3" />
+      <path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17M8 14h3M14 14h3M8 17.5h3" />
+    </svg>
+  );
+}
+
+function ActionIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+      <path d="m7.5 12 3 3 6-7" />
+    </svg>
+  );
+}
+
+function OpportunityIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3v18M3 12h18" />
+      <path d="m7 7 10 10M17 7 7 17" />
+    </svg>
+  );
+}
+
+function AchievementIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="8" r="5" />
+      <path d="M8.5 12 7 21l5-3 5 3-1.5-9" />
+      <path d="m10 8 1.3 1.3L14 6.8" />
+    </svg>
+  );
+}
+
+function AnalyticsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
     </svg>
   );
 }

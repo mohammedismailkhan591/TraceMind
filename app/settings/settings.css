@@ -1,0 +1,231 @@
+.settings-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 40px 20px;
+  color: var(--text-primary);
+}
+
+.settings-header {
+  margin-bottom: 32px;
+}
+
+.settings-header .eyebrow {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 4px;
+}
+
+.settings-header h1 {
+  font-size: 2rem;
+  margin: 0 0 8px;
+  color: var(--text-primary);
+}
+
+.settings-header p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 24px;
+}
+
+.settings-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 24px;
+  box-shadow: var(--shadow-sm);
+  color: var(--text-primary);
+}
+
+.card-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.heading-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--nav-hover-bg);
+  color: var(--brand);
+}
+
+.heading-icon.blue { background: rgba(59,130,246,0.12); }
+.heading-icon.purple { background: rgba(124,117,248,0.12); }
+.heading-icon.green { background: rgba(34,197,94,0.12); }
+.heading-icon.gray { background: rgba(148,163,184,0.12); }
+.heading-icon.orange { background: rgba(251,146,60,0.12); }
+
+.profile-preview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.avatar {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--surface-bg);
+  border: 2px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  color: var(--text-secondary);
+}
+
+.profile-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.photo-actions button {
+  margin-right: 8px;
+}
+
+.appearance-options {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.appearance-option {
+  flex: 1 1 120px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--card-bg);
+  cursor: pointer;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+.appearance-option.active {
+  background: var(--nav-active-bg);
+  border-color: var(--brand);
+  color: var(--text-primary);
+}
+
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.setting-row:last-child {
+  border-bottom: none;
+}
+
+.setting-help {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.security-item, .privacy-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.security-item:last-child, .privacy-row:last-child {
+  border-bottom: none;
+}
+
+.secondary-button {
+  background: var(--nav-hover-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 8px 16px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background .2s;
+}
+
+.secondary-button:hover {
+  background: var(--nav-active-bg);
+}
+
+.success-message, .error-message {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+.success-message {
+  background: rgba(22,163,74,0.15);
+  color: var(--success);
+}
+
+.error-message {
+  background: rgba(220,38,38,0.15);
+  color: var(--danger);
+}
+
+
+/* Form groups spacing */
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: var(--text-primary);
+}
+
+.form-group input,
+.form-group textarea,
+.form-group select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--text-primary);
+}
+
+/* Card spacing */
+.settings-card {
+  margin-bottom: 24px;
+}
+
+/* Profile specific tweaks */
+.profile-card .form-group input {
+  max-width: 400px;
+}
+
+.profile-card .photo-actions button {
+  margin-right: 8px;
+}
+
+@media (max-width: 768px) {
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+}

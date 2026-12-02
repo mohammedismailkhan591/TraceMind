@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "../../lib/supabase";
+import styles from "./reminders.module.css";
 
 type Memory = {
   id: string;
@@ -24,17 +25,17 @@ type Reminder = {
 
 const REMINDER_WINDOWS = [
   {
-    kind: "24h",
+    kind: "24_hours",
     label: "24 hours before",
     milliseconds: 24 * 60 * 60 * 1000,
   },
   {
-    kind: "7h",
+    kind: "7_hours",
     label: "7 hours before",
     milliseconds: 7 * 60 * 60 * 1000,
   },
   {
-    kind: "1h",
+    kind: "1_hour",
     label: "1 hour before",
     milliseconds: 60 * 60 * 1000,
   },
@@ -54,10 +55,37 @@ export default function RemindersPage() {
   const [error, setError] = useState("");
 
   const [filter, setFilter] = useState<
-    "upcoming" | "completed" | "all"
-  >("upcoming");
+    "all" | "upcoming" | "sent" | "pending"
+  >("all");
+  const [windowFilter, setWindowFilter] = useState<string>("all");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const filterMenuRef = useRef<HTMLDivElement>(null);
 
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (!filterMenuOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        filterMenuRef.current &&
+        !filterMenuRef.current.contains(event.target as Node)
+      ) {
+        setFilterMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setFilterMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [filterMenuOpen]);
 
   /* =========================
      LOAD USER
@@ -364,25 +392,44 @@ useEffect(() => {
   }, [memories]);
 
   /* =========================
-     FILTER
+     SUMMARY & FILTERING
   ========================= */
 
-  const visibleReminders = useMemo(() => {
-    const q = search
-      .trim()
-      .toLowerCase();
+  const {
+    summaryCounts,
+    visibleReminders,
+  } = useMemo(() => {
+    const now = Date.now();
+    let upcoming = 0;
+    let sent = 0;
+    let pending = 0;
 
-    return reminders.filter((reminder) => {
-      if (
-        filter === "upcoming" &&
-        reminder.completed
-      ) {
+    reminders.forEach((reminder) => {
+      if (reminder.completed) {
+        sent += 1;
+      } else if (new Date(reminder.reminder_at).getTime() > now) {
+        upcoming += 1;
+      } else {
+        pending += 1;
+      }
+    });
+
+    const q = search.trim().toLowerCase();
+
+    const filtered = reminders.filter((reminder) => {
+      const bucket = reminder.completed
+        ? "sent"
+        : new Date(reminder.reminder_at).getTime() > now
+        ? "upcoming"
+        : "pending";
+
+      if (filter !== "all" && bucket !== filter) {
         return false;
       }
 
       if (
-        filter === "completed" &&
-        !reminder.completed
+        windowFilter !== "all" &&
+        reminder.reminder_kind !== windowFilter
       ) {
         return false;
       }
@@ -392,9 +439,7 @@ useEffect(() => {
       }
 
       const memory = reminder.memory_id
-        ? memoryMap.get(
-            reminder.memory_id
-          )
+        ? memoryMap.get(reminder.memory_id)
         : null;
 
       const text = [
@@ -408,12 +453,23 @@ useEffect(() => {
 
       return text.includes(q);
     });
-  }, [
-    reminders,
-    filter,
-    search,
-    memoryMap,
-  ]);
+
+    const sorted =
+      sortOrder === "desc" ? [...filtered].reverse() : filtered;
+
+    return {
+      summaryCounts: {
+        all: reminders.length,
+        upcoming,
+        sent,
+        pending,
+      },
+      visibleReminders: sorted,
+    };
+  }, [reminders, filter, windowFilter, sortOrder, search, memoryMap]);
+
+  const activeFilterCount =
+    (windowFilter !== "all" ? 1 : 0) + (sortOrder !== "asc" ? 1 : 0);
 
   /* =========================
      NEXT REMINDER
@@ -547,8 +603,8 @@ useEffect(() => {
         <div className="tm-loading-mark">T</div>
         <p>Getting TraceMind ready…</p>
         <style jsx>{`
-          .tm-public-loading{min-height:100vh;display:grid;place-content:center;justify-items:center;background:#f8faff;color:#667085;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
-          .tm-loading-mark{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:#6958f5;color:#fff;font-weight:850;font-size:24px;box-shadow:0 10px 28px rgba(105,88,245,.2)}
+          .tm-public-loading{min-height:100vh;display:grid;place-content:center;justify-items:center;background:var(--tm-page, #f8faff);color:var(--tm-muted, #667085);font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+          .tm-loading-mark{display:grid;place-items:center;width:48px;height:48px;border-radius:16px;background:var(--tm-brand, #6958f5);color:#fff;font-weight:850;font-size:24px;box-shadow:0 10px 28px rgba(105,88,245,.2)}
           .tm-public-loading p{font-size:14px;margin-top:15px}
         `}</style>
       </main>
@@ -559,10 +615,6 @@ useEffect(() => {
     return (
       <main className="tm-landing">
         <nav className="tm-nav">
-          <Link href="/" className="tm-brand" aria-label="TraceMind home">
-            <span className="tm-brand-mark">T</span>
-            <span className="tm-brand-name"><span className="tm-brand-trace">Trace</span><span className="tm-brand-mind">Mind</span></span>
-          </Link>
           <div className="tm-nav-links">
             <a href="#features">Features</a>
             <a href="#how-it-works">How it works</a>
@@ -643,871 +695,561 @@ useEffect(() => {
      PAGE
   ========================= */
 
+  function getReminderWindowLabel(kind: string | null) {
+    const match = REMINDER_WINDOWS.find((w) => w.kind === kind);
+    if (match) return match.label;
+    if (kind === "5_days") return "5 days before";
+    if (kind === "at_deadline") return "At deadline";
+    return "Reminder";
+  }
+
   return (
-    <>
-      <div className="reminders-page">
+    <main className={styles.page}>
+      {/* HEADER */}
+      <header className={styles.header}>
+        <div className={styles.headerTop}>
+          <div className={styles.headerCopy}>
+            <div className={styles.eyebrowRow}>
+              <p className={styles.eyebrow}>REFLECT</p>
+              <div className={styles.syncBadge} aria-live="polite">
+                <span
+                  className={
+                    syncing
+                      ? `${styles.statusDot} ${styles.statusDotSyncing}`
+                      : styles.statusDot
+                  }
+                />
+                <span>{syncing ? "Syncing" : "Synced"}</span>
+              </div>
+            </div>
 
-        {/* HEADER */}
-
-        <header className="page-header">
-          <div>
-            <p className="eyebrow">
-              MEMORY SYSTEM
-            </p>
-
-            <h1>Reminders</h1>
-
-            <p className="subtitle">
-              Never lose track of something
-              important again.
+            <h1 className={styles.title}>Reminders</h1>
+            <p className={styles.subtitle}>
+              Stay on top of your deadlines and important tasks.
             </p>
           </div>
+        </div>
 
-          <div className="sync-status">
-            <span
-              className={
-                syncing
-                  ? "status-dot syncing"
-                  : "status-dot"
-              }
+        <div className={styles.headerToolbar}>
+          <div className={styles.searchWrap}>
+            <SearchIcon className={styles.searchIcon} />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search reminders by title, memory, or category..."
+              aria-label="Search reminders"
+              className={styles.searchInput}
             />
-
-            {syncing
-              ? "Syncing"
-              : "Synced"}
-          </div>
-        </header>
-
-        {/* ERROR */}
-
-        {error && (
-          <div className="error-box">
-            <strong>
-              Reminder sync issue
-            </strong>
-
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* NEXT REMINDER */}
-
-        {nextReminder && (
-          <section className="next-card">
-
-            <div className="next-left">
-
-              <div className="next-icon">
-                🔔
-              </div>
-
-              <div>
-                <p className="next-label">
-                  NEXT REMINDER
-                </p>
-
-                <h2>
-                  {nextReminder.title}
-                </h2>
-
-                <p>
-                  {formatDate(
-                    nextReminder.reminder_at
-                  )}
-                </p>
-              </div>
-
-            </div>
-
-            <div className="countdown">
-              {timeUntil(
-                nextReminder.reminder_at
-              )}
-            </div>
-
-          </section>
-        )}
-
-        {/* STATS */}
-
-        <section className="stats">
-
-          <div className="stat-card">
-            <span>Total</span>
-            <strong>
-              {reminders.length}
-            </strong>
-          </div>
-
-          <div className="stat-card">
-            <span>Upcoming</span>
-            <strong>
-              {
-                reminders.filter(
-                  (r) =>
-                    !r.completed
-                ).length
-              }
-            </strong>
-          </div>
-
-          <div className="stat-card">
-            <span>Completed</span>
-            <strong>
-              {
-                reminders.filter(
-                  (r) =>
-                    r.completed
-                ).length
-              }
-            </strong>
-          </div>
-
-          <div className="stat-card">
-            <span>Memories</span>
-            <strong>
-              {
-                memories.filter(
-                  (m) =>
-                    m.deadline
-                ).length
-              }
-            </strong>
-          </div>
-
-        </section>
-
-        {/* DEADLINE SAFETY SCHEDULE */}
-
-        <section className="deadline-safety" aria-label="Deadline reminder schedule">
-          <div className="deadline-safety-copy">
-            <span className="deadline-safety-icon">✓</span>
-            <div>
-              <strong>Deadline protection is active</strong>
-              <p>Every deadline gets exactly three checkpoints: 24 hours, 7 hours, and 1 hour before it ends.</p>
-            </div>
-          </div>
-          <div className="deadline-chips">
-            <span>24h before</span>
-            <span>7h before</span>
-            <span>1h before</span>
-          </div>
-        </section>
-
-        {/* CONTROLS */}
-
-        <section className="controls">
-
-          <div className="filters">
-
-            <button
-              className={
-                filter === "upcoming"
-                  ? "filter active"
-                  : "filter"
-              }
-              onClick={() =>
-                setFilter("upcoming")
-              }
-            >
-              Upcoming
-            </button>
-
-            <button
-              className={
-                filter === "completed"
-                  ? "filter active"
-                  : "filter"
-              }
-              onClick={() =>
-                setFilter("completed")
-              }
-            >
-              Completed
-            </button>
-
-            <button
-              className={
-                filter === "all"
-                  ? "filter active"
-                  : "filter"
-              }
-              onClick={() =>
-                setFilter("all")
-              }
-            >
-              All
-            </button>
-
-          </div>
-
-          <input
-            value={search}
-            onChange={(e) =>
-              setSearch(e.target.value)
-            }
-            placeholder="Search reminders..."
-            className="search-input"
-          />
-
-        </section>
-
-        {/* LIST */}
-
-        {loading ? (
-          <div className="loading">
-            Loading reminders...
-          </div>
-        ) : visibleReminders.length === 0 ? (
-
-          <div className="empty-state">
-
-            <div className="empty-icon">
-              {memories.some(
-                (m) => m.deadline
-              )
-                ? "🔔"
-                : "📅"}
-            </div>
-
-            <h2>
-              {memories.some(
-                (m) => m.deadline
-              )
-                ? "No reminders yet"
-                : "No deadlines found"}
-            </h2>
-
-            <p>
-              {memories.some(
-                (m) => m.deadline
-              )
-                ? "Your upcoming reminders will appear here."
-                : "Add a deadline to a saved memory and TraceMind will create reminders automatically."}
-            </p>
-
-            {!memories.some(
-              (m) => m.deadline
-            ) && (
-              <a
-                href="/memories"
-                className="primary-button"
+            {search && (
+              <button
+                type="button"
+                className={styles.clearSearchButton}
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
               >
-                View memories
-              </a>
+                <CloseIcon />
+              </button>
             )}
-
           </div>
 
-        ) : (
+          <div className={styles.filterControlWrap} ref={filterMenuRef}>
+            <button
+              type="button"
+              className={`${styles.filterButton} ${
+                filterMenuOpen || activeFilterCount > 0
+                  ? styles.filterButtonActive
+                  : ""
+              }`}
+              aria-expanded={filterMenuOpen}
+              aria-haspopup="true"
+              onClick={() => setFilterMenuOpen((open) => !open)}
+            >
+              <FilterIcon />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className={styles.filterCountBadge}>
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
 
-          <section className="reminder-list">
+            {filterMenuOpen && (
+              <div
+                className={styles.filterMenu}
+                role="dialog"
+                aria-label="Filter and sort reminders"
+              >
+                <div className={styles.filterMenuGroup}>
+                  <span className={styles.filterMenuLabel}>Reminder window</span>
+                  <div className={styles.filterMenuOptions}>
+                    {[
+                      { value: "all", label: "All windows" },
+                      { value: "5_days", label: "5 days" },
+                      { value: "24_hours", label: "24 hours" },
+                      { value: "7_hours", label: "7 hours" },
+                      { value: "1_hour", label: "1 hour" },
+                      { value: "at_deadline", label: "At deadline" },
+                    ].map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        className={`${styles.filterMenuOption} ${
+                          windowFilter === option.value
+                            ? styles.filterMenuOptionSelected
+                            : ""
+                        }`}
+                        onClick={() => setWindowFilter(option.value)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            {visibleReminders.map(
-              (reminder) => {
-
-                const memory =
-                  reminder.memory_id
-                    ? memoryMap.get(
-                        reminder.memory_id
-                      )
-                    : null;
-
-                return (
-                  <article
-                    key={reminder.id}
-                    className={
-                      reminder.completed
-                        ? "reminder-card completed"
-                        : "reminder-card"
-                    }
-                  >
-
+                <div className={styles.filterMenuGroup}>
+                  <span className={styles.filterMenuLabel}>Sort by time</span>
+                  <div className={styles.filterMenuOptions}>
                     <button
-                      className="check-button"
-                      onClick={() =>
-                        toggleCompleted(
-                          reminder
-                        )
-                      }
-                      aria-label={
-                        reminder.completed
-                          ? "Mark incomplete"
-                          : "Mark complete"
-                      }
+                      type="button"
+                      className={`${styles.filterMenuOption} ${
+                        sortOrder === "asc"
+                          ? styles.filterMenuOptionSelected
+                          : ""
+                      }`}
+                      onClick={() => setSortOrder("asc")}
                     >
-                      {reminder.completed
-                        ? "✓"
-                        : ""}
+                      Soonest first
                     </button>
+                    <button
+                      type="button"
+                      className={`${styles.filterMenuOption} ${
+                        sortOrder === "desc"
+                          ? styles.filterMenuOptionSelected
+                          : ""
+                      }`}
+                      onClick={() => setSortOrder("desc")}
+                    >
+                      Latest first
+                    </button>
+                  </div>
+                </div>
 
-                    <div className="reminder-main">
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    className={styles.filterMenuReset}
+                    onClick={() => {
+                      setWindowFilter("all");
+                      setSortOrder("asc");
+                      setFilterMenuOpen(false);
+                    }}
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
 
-                      <div className="reminder-top">
+      {/* ERROR */}
+      {error && (
+        <div className={styles.errorBox} role="alert">
+          <strong>Reminder sync issue</strong>
+          <span>{error}</span>
+        </div>
+      )}
 
-                        <div>
-                          <h3>
-                            {reminder.title}
-                          </h3>
+      {/* SUMMARY CARDS */}
+      <section className={styles.summaryGrid} aria-label="Reminder summary">
+        <button
+          type="button"
+          className={`${styles.summaryCard} ${
+            filter === "all" ? styles.summaryCardActive : ""
+          }`}
+          onClick={() => setFilter("all")}
+        >
+          <div className={styles.summaryTop}>
+            <span className={styles.summaryLabel}>All reminders</span>
+            <span className={styles.summaryIcon} aria-hidden="true">
+              <LayersIcon />
+            </span>
+          </div>
+          <strong className={styles.summaryValue}>{summaryCounts.all}</strong>
+          <span className={styles.summaryCaption}>Total tracked items</span>
+        </button>
 
-                          {memory && (
-                            <p className="memory-name">
-                              From memory:{" "}
-                              {memory.title}
-                            </p>
-                          )}
-                        </div>
+        <button
+          type="button"
+          className={`${styles.summaryCard} ${
+            filter === "upcoming" ? styles.summaryCardActive : ""
+          }`}
+          onClick={() => setFilter("upcoming")}
+        >
+          <div className={styles.summaryTop}>
+            <span className={styles.summaryLabel}>Upcoming</span>
+            <span
+              className={`${styles.summaryIcon} ${styles.summaryIconUpcoming}`}
+              aria-hidden="true"
+            >
+              <BellIcon />
+            </span>
+          </div>
+          <strong className={styles.summaryValue}>
+            {summaryCounts.upcoming}
+          </strong>
+          <span className={styles.summaryCaption}>Scheduled ahead</span>
+        </button>
 
-                        <span className="kind">
-                          {REMINDER_WINDOWS.find(
-                            (w) =>
-                              w.kind ===
-                              reminder.reminder_kind
-                          )?.label ||
-                            "Reminder"}
-                        </span>
+        <button
+          type="button"
+          className={`${styles.summaryCard} ${
+            filter === "sent" ? styles.summaryCardActive : ""
+          }`}
+          onClick={() => setFilter("sent")}
+        >
+          <div className={styles.summaryTop}>
+            <span className={styles.summaryLabel}>Sent</span>
+            <span
+              className={`${styles.summaryIcon} ${styles.summaryIconSent}`}
+              aria-hidden="true"
+            >
+              <SendIcon />
+            </span>
+          </div>
+          <strong className={styles.summaryValue}>{summaryCounts.sent}</strong>
+          <span className={styles.summaryCaption}>Completed reminders</span>
+        </button>
 
-                      </div>
+        <button
+          type="button"
+          className={`${styles.summaryCard} ${
+            filter === "pending" ? styles.summaryCardActive : ""
+          }`}
+          onClick={() => setFilter("pending")}
+        >
+          <div className={styles.summaryTop}>
+            <span className={styles.summaryLabel}>Pending</span>
+            <span
+              className={`${styles.summaryIcon} ${styles.summaryIconPending}`}
+              aria-hidden="true"
+            >
+              <HourglassIcon />
+            </span>
+          </div>
+          <strong className={styles.summaryValue}>
+            {summaryCounts.pending}
+          </strong>
+          <span className={styles.summaryCaption}>Due for attention</span>
+        </button>
+      </section>
 
-                      <div className="reminder-meta">
+      {/* NEXT REMINDER */}
+      {nextReminder && (
+        <section className={styles.nextCard} aria-label="Next reminder">
+          <div className={styles.nextLeft}>
+            <div className={styles.nextIcon} aria-hidden="true">
+              <BellIcon />
+            </div>
+            <div className={styles.nextCopy}>
+              <p className={styles.nextLabel}>UP NEXT</p>
+              <h2 className={styles.nextTitle}>{nextReminder.title}</h2>
+              <p className={styles.nextDate}>
+                {formatDate(nextReminder.reminder_at)}
+              </p>
+            </div>
+          </div>
 
-                        <span>
-                          🕐{" "}
-                          {formatDate(
-                            reminder.reminder_at
-                          )}
-                        </span>
+          <div className={styles.countdown}>
+            {timeUntil(nextReminder.reminder_at)}
+          </div>
+        </section>
+      )}
 
-                        {memory?.deadline && (
-                          <span>
-                            Deadline:{" "}
-                            {formatDate(
-                              memory.deadline
-                            )}
-                          </span>
-                        )}
+      {/* FILTER TABS */}
+      <section className={styles.tabsBar} aria-label="Filter reminders">
+        <div className={styles.tabsList} role="tablist" aria-label="Reminder status">
+          {(
+            [
+              { id: "all", label: "All", count: summaryCounts.all },
+              {
+                id: "upcoming",
+                label: "Upcoming",
+                count: summaryCounts.upcoming,
+              },
+              { id: "sent", label: "Sent", count: summaryCounts.sent },
+              {
+                id: "pending",
+                label: "Pending",
+                count: summaryCounts.pending,
+              },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === tab.id}
+              className={`${styles.tabButton} ${
+                filter === tab.id ? styles.tabButtonActive : ""
+              }`}
+              onClick={() => setFilter(tab.id)}
+            >
+              <span>{tab.label}</span>
+              <span className={styles.tabCount}>{tab.count}</span>
+            </button>
+          ))}
+        </div>
 
-                      </div>
+        <div className={styles.protectionStrip}>
+          <CheckIcon />
+          <span>Deadline alerts · 24h, 7h &amp; 1h checkpoints</span>
+        </div>
+      </section>
 
+      {/* LIST */}
+      {loading ? (
+        <div className={styles.loadingBox}>Loading reminders...</div>
+      ) : visibleReminders.length === 0 ? (
+        <div className={styles.emptyState}>
+          <div className={styles.emptyIcon} aria-hidden="true">
+            {memories.some((m) => m.deadline) ? <BellIcon /> : <CalendarIcon />}
+          </div>
+
+          <h2>
+            {reminders.length > 0
+              ? "No matching reminders"
+              : memories.some((m) => m.deadline)
+              ? "No reminders yet"
+              : "No deadlines found"}
+          </h2>
+
+          <p>
+            {reminders.length > 0
+              ? "Try switching tabs or clearing your search and window filters."
+              : memories.some((m) => m.deadline)
+              ? "Your upcoming reminders will appear here."
+              : "Add a deadline to a saved memory and TraceMind will create reminders automatically."}
+          </p>
+
+          {reminders.length > 0 ? (
+            <button
+              type="button"
+              className={styles.emptyAction}
+              onClick={() => {
+                setFilter("all");
+                setWindowFilter("all");
+                setSortOrder("asc");
+                setSearch("");
+              }}
+            >
+              Reset filters
+            </button>
+          ) : (
+            !memories.some((m) => m.deadline) && (
+              <Link href="/memories" className={styles.emptyAction}>
+                View memories
+              </Link>
+            )
+          )}
+        </div>
+      ) : (
+        <section className={styles.reminderList} aria-label="Reminders list">
+          {visibleReminders.map((reminder) => {
+            const memory = reminder.memory_id
+              ? memoryMap.get(reminder.memory_id)
+              : null;
+
+            const isFuture =
+              new Date(reminder.reminder_at).getTime() > Date.now();
+            const statusLabel = reminder.completed
+              ? "Sent"
+              : isFuture
+              ? "Upcoming"
+              : "Pending";
+            const statusClass = reminder.completed
+              ? styles.statusSent
+              : isFuture
+              ? styles.statusUpcoming
+              : styles.statusPending;
+
+            return (
+              <article
+                key={reminder.id}
+                className={`${styles.reminderCard} ${
+                  reminder.completed ? styles.reminderCompleted : ""
+                }`}
+              >
+                <button
+                  type="button"
+                  className={`${styles.checkButton} ${
+                    reminder.completed ? styles.checkButtonCompleted : ""
+                  }`}
+                  onClick={() => toggleCompleted(reminder)}
+                  aria-label={
+                    reminder.completed ? "Mark incomplete" : "Mark complete"
+                  }
+                >
+                  {reminder.completed ? <CheckIcon /> : null}
+                </button>
+
+                <div className={styles.reminderMain}>
+                  <div className={styles.reminderTop}>
+                    <div className={styles.reminderTitleWrap}>
+                      <h3 className={styles.reminderTitle}>{reminder.title}</h3>
+                      {memory && (
+                        <p className={styles.memoryName}>
+                          From memory: {memory.title}
+                        </p>
+                      )}
                     </div>
 
-                    <button
-                      className="delete-button"
-                      onClick={() =>
-                        deleteReminder(
-                          reminder
-                        )
-                      }
-                      aria-label="Delete reminder"
-                    >
-                      ×
-                    </button>
-
-                  </article>
-                );
-              }
-            )}
-
-          </section>
-        )}
-
-      </div>
-
-      <style>{`
-
-        .reminders-page {
-          width: 100%;
-          max-width: 1180px;
-          min-height: 100vh;
-          margin: 0 auto;
-          padding: 42px 48px 70px;
-          box-sizing: border-box;
-          color: #151922;
-        }
-
-        .page-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          gap: 30px;
-          margin-bottom: 28px;
-        }
-
-        .eyebrow {
-          margin: 0 0 7px;
-          color: #1769ff;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: .12em;
-        }
-
-        h1 {
-          margin: 0;
-          font-size: 34px;
-          letter-spacing: -.04em;
-        }
-
-        .subtitle {
-          margin: 8px 0 0;
-          color: #7d8591;
-          font-size: 14px;
-        }
-
-        .sync-status {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          padding: 8px 12px;
-          border: 1px solid #e7eaf0;
-          border-radius: 999px;
-          background: white;
-          color: #737b87;
-          font-size: 11px;
-          font-weight: 600;
-        }
-
-        .status-dot {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          background: #25a56a;
-        }
-
-        .status-dot.syncing {
-          animation: pulse 1s infinite;
-        }
-
-        @keyframes pulse {
-          0%, 100% {
-            opacity: .3;
-          }
-          50% {
-            opacity: 1;
-          }
-        }
-
-        .error-box {
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-          padding: 14px 16px;
-          margin-bottom: 20px;
-          border: 1px solid #f0d4d4;
-          border-radius: 12px;
-          background: #fff8f8;
-          color: #a23b3b;
-          font-size: 12px;
-        }
-
-        .next-card {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 20px;
-          padding: 25px;
-          margin-bottom: 20px;
-          border: 1px solid #dce8ff;
-          border-radius: 18px;
-          background: linear-gradient(
-            135deg,
-            #f5f9ff,
-            #ffffff
-          );
-        }
-
-        .next-left {
-          display: flex;
-          align-items: center;
-          gap: 16px;
-        }
-
-        .next-icon {
-          width: 48px;
-          height: 48px;
-          display: grid;
-          place-items: center;
-          border-radius: 14px;
-          background: #e9f1ff;
-          font-size: 21px;
-        }
-
-        .next-label {
-          margin: 0 0 5px;
-          color: #1769ff;
-          font-size: 9px;
-          font-weight: 800;
-          letter-spacing: .1em;
-        }
-
-        .next-card h2 {
-          margin: 0;
-          font-size: 17px;
-          letter-spacing: -.02em;
-        }
-
-        .next-card p {
-          margin: 5px 0 0;
-          color: #7d8591;
-          font-size: 11px;
-        }
-
-        .countdown {
-          padding: 10px 14px;
-          border-radius: 10px;
-          background: #1769ff;
-          color: white;
-          font-size: 12px;
-          font-weight: 750;
-        }
-
-        .stats {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 12px;
-          margin-bottom: 24px;
-        }
-
-        .stat-card {
-          padding: 18px;
-          border: 1px solid #e7eaf0;
-          border-radius: 14px;
-          background: white;
-        }
-
-        .stat-card span {
-          display: block;
-          color: #8a929d;
-          font-size: 10px;
-          font-weight: 600;
-        }
-
-        .stat-card strong {
-          display: block;
-          margin-top: 7px;
-          font-size: 24px;
-          letter-spacing: -.04em;
-        }
-
-        .deadline-safety {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 18px;
-          margin: 24px 0;
-          padding: 18px 20px;
-          border: 1px solid #dbeafe;
-          border-radius: 16px;
-          background: linear-gradient(135deg, #f8fbff 0%, #eff6ff 100%);
-        }
-
-        .deadline-safety-copy {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          min-width: 0;
-        }
-
-        .deadline-safety-icon {
-          display: grid;
-          place-items: center;
-          width: 36px;
-          height: 36px;
-          flex: 0 0 36px;
-          border-radius: 10px;
-          background: #2563eb;
-          color: #fff;
-          font-weight: 800;
-        }
-
-        .deadline-safety-copy strong {
-          color: #102a56;
-          font-size: 13px;
-        }
-
-        .deadline-safety-copy p {
-          margin: 4px 0 0;
-          color: #64748b;
-          font-size: 11px;
-          line-height: 1.5;
-        }
-
-        .deadline-chips {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 7px;
-          justify-content: flex-end;
-        }
-
-        .deadline-chips span {
-          padding: 7px 9px;
-          border: 1px solid #bfdbfe;
-          border-radius: 999px;
-          background: #fff;
-          color: #1d4ed8;
-          font-size: 10px;
-          font-weight: 750;
-          white-space: nowrap;
-        }
-
-        .controls {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 20px;
-          margin-bottom: 16px;
-        }
-
-        .filters {
-          display: flex;
-          gap: 5px;
-        }
-
-        .filter {
-          border: 0;
-          padding: 9px 13px;
-          border-radius: 9px;
-          background: transparent;
-          color: #7d8591;
-          cursor: pointer;
-          font-size: 11px;
-          font-weight: 650;
-        }
-
-        .filter.active {
-          background: #edf4ff;
-          color: #1769ff;
-        }
-
-        .search-input {
-          width: 230px;
-          padding: 10px 13px;
-          border: 1px solid #e2e6eb;
-          border-radius: 10px;
-          outline: none;
-          background: white;
-          color: #20242b;
-          font-size: 11px;
-        }
-
-        .search-input:focus {
-          border-color: #1769ff;
-          box-shadow: 0 0 0 3px #1769ff12;
-        }
-
-        .reminder-list {
-          display: flex;
-          flex-direction: column;
-          gap: 9px;
-        }
-
-        .reminder-card {
-          display: flex;
-          align-items: center;
-          gap: 14px;
-          padding: 16px;
-          border: 1px solid #e7eaf0;
-          border-radius: 14px;
-          background: white;
-          transition: .15s ease;
-        }
-
-        .reminder-card:hover {
-          border-color: #d7dce4;
-          transform: translateY(-1px);
-        }
-
-        .reminder-card.completed {
-          opacity: .58;
-        }
-
-        .check-button {
-          width: 25px;
-          height: 25px;
-          flex-shrink: 0;
-          border: 1.5px solid #ccd2da;
-          border-radius: 50%;
-          background: white;
-          color: #1769ff;
-          cursor: pointer;
-          font-weight: 800;
-        }
-
-        .completed .check-button {
-          border-color: #1769ff;
-          background: #1769ff;
-          color: white;
-        }
-
-        .reminder-main {
-          min-width: 0;
-          flex: 1;
-        }
-
-        .reminder-top {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          gap: 15px;
-        }
-
-        .reminder-top h3 {
-          margin: 0;
-          font-size: 13px;
-          font-weight: 700;
-        }
-
-        .memory-name {
-          margin: 4px 0 0;
-          color: #9299a3;
-          font-size: 10px;
-        }
-
-        .kind {
-          flex-shrink: 0;
-          padding: 5px 8px;
-          border-radius: 7px;
-          background: #f5f7fa;
-          color: #747c88;
-          font-size: 9px;
-          font-weight: 650;
-        }
-
-        .reminder-meta {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 15px;
-          margin-top: 8px;
-          color: #8b929c;
-          font-size: 10px;
-        }
-
-        .deadline-value {
-          color: #1d4ed8;
-          font-weight: 700;
-        }
-
-        .delete-button {
-          width: 28px;
-          height: 28px;
-          flex-shrink: 0;
-          border: 0;
-          border-radius: 8px;
-          background: transparent;
-          color: #a3aab4;
-          cursor: pointer;
-          font-size: 20px;
-        }
-
-        .delete-button:hover {
-          background: #fff1f1;
-          color: #c94a4a;
-        }
-
-        .loading {
-          padding: 70px 20px;
-          text-align: center;
-          color: #8a929d;
-          font-size: 13px;
-        }
-
-        .empty-state {
-          padding: 75px 20px;
-          border: 1px dashed #dce1e7;
-          border-radius: 16px;
-          background: white;
-          text-align: center;
-        }
-
-        .empty-icon {
-          width: 52px;
-          height: 52px;
-          display: grid;
-          place-items: center;
-          margin: 0 auto 14px;
-          border-radius: 15px;
-          background: #f1f4f8;
-          font-size: 21px;
-        }
-
-        .empty-state h2 {
-          margin: 0;
-          font-size: 18px;
-        }
-
-        .empty-state p {
-          max-width: 420px;
-          margin: 8px auto 18px;
-          color: #858d98;
-          font-size: 12px;
-          line-height: 1.6;
-        }
-
-        .primary-button {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          padding: 10px 15px;
-          border-radius: 9px;
-          background: #1769ff;
-          color: white;
-          text-decoration: none;
-          font-size: 11px;
-          font-weight: 700;
-        }
-
-        @media (max-width: 800px) {
-
-          .deadline-safety {
-            align-items: flex-start;
-            flex-direction: column;
-          }
-
-          .deadline-chips {
-            justify-content: flex-start;
-          }
-
-          .reminders-page {
-            padding: 28px 20px 50px;
-          }
-
-          .stats {
-            grid-template-columns: repeat(2, 1fr);
-          }
-
-          .controls {
-            flex-direction: column;
-            align-items: stretch;
-          }
-
-          .search-input {
-            width: 100%;
-          }
-
-        }
-
-        @media (max-width: 560px) {
-
-          .page-header {
-            flex-direction: column;
-          }
-
-          .next-card {
-            align-items: flex-start;
-            flex-direction: column;
-          }
-
-          .countdown {
-            align-self: flex-start;
-          }
-
-          .reminder-top {
-            flex-direction: column;
-            gap: 8px;
-          }
-
-        }
-
-      `}</style>
-    </>
+                    <div className={styles.reminderBadges}>
+                      <span className={`${styles.statusPill} ${statusClass}`}>
+                        {statusLabel}
+                      </span>
+                      <span className={styles.kindBadge}>
+                        {getReminderWindowLabel(reminder.reminder_kind)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.reminderMeta}>
+                    <span className={styles.metaItem}>
+                      <ClockIcon />
+                      <span>{formatDate(reminder.reminder_at)}</span>
+                    </span>
+
+                    {!reminder.completed && (
+                      <span className={styles.dueChip}>
+                        {timeUntil(reminder.reminder_at)}
+                      </span>
+                    )}
+
+                    {memory?.deadline && (
+                      <span className={styles.metaItem}>
+                        <CalendarIcon />
+                        <span>Deadline: {formatDate(memory.deadline)}</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className={styles.deleteActionButton}
+                  onClick={() => deleteReminder(reminder)}
+                  aria-label="Delete reminder"
+                  title="Delete reminder"
+                >
+                  <TrashIcon />
+                </button>
+              </article>
+            );
+          })}
+        </section>
+      )}
+    </main>
+  );
+}
+
+function BellIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+      <path d="M10 21h4" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m5 12 4 4L19 6" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3.5" y="5.5" width="17" height="15" rx="3" />
+      <path d="M7.5 3.5v4M16.5 3.5v4M3.5 10h17" />
+    </svg>
+  );
+}
+
+function ClockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m6 6 12 12M18 6 6 18" />
+    </svg>
+  );
+}
+
+function SearchIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
+
+function FilterIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 6h18M7 12h10M10 18h4" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h16" />
+      <path d="M10 11v6M14 11v6" />
+      <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+      <path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />
+    </svg>
+  );
+}
+
+function LayersIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z" />
+      <path d="m3 12 9 4.5 9-4.5" />
+      <path d="m3 16.5 9 4.5 9-4.5" />
+    </svg>
+  );
+}
+
+function SendIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8.5 12.5 2.3 2.3 4.7-5.1" />
+    </svg>
+  );
+}
+
+function HourglassIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 3h12M6 21h12" />
+      <path d="M8 3v4a4 4 0 0 0 8 0V3M8 21v-4a4 4 0 0 1 8 0v4" />
+    </svg>
   );
 }

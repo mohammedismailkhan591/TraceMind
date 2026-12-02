@@ -1,0 +1,186 @@
+import { NextResponse } from "next/server";
+import { createServerSupabaseClient } from "../../../../lib/supabase/server";
+import { getGeminiModelCandidates, isRetryableModelError } from "../../../../lib/ai-analysis";
+
+export const runtime = "nodejs";
+export const maxDuration = 45;
+
+type ChatMessage = { role: "user" | "assistant"; content: string };
+
+function errorResponse(error: string, status: number) {
+  return NextResponse.json({ error }, { status });
+}
+
+export async function POST(request: Request) {
+  try {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      return errorResponse("Supabase is not configured.", 503);
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      return errorResponse("AI is not configured. Add GEMINI_API_KEY to the server environment.", 503);
+    }
+
+    const supabase = await createServerSupabaseClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) return errorResponse("Please log in to use TraceMind AI.", 401);
+
+    const body = await request.json().catch(() => null);
+    const message = typeof body?.message === "string" ? body.message.trim().slice(0, 6000) : "";
+    const requestedConversationId = typeof body?.conversationId === "string" ? body.conversationId : null;
+    if (!message) return errorResponse("Enter a message to continue.", 400);
+    if (requestedConversationId && !/^[0-9a-f-]{36}$/i.test(requestedConversationId)) {
+      return errorResponse("That conversation could not be found.", 400);
+    }
+
+    let conversationId = requestedConversationId;
+    let history: ChatMessage[] = [];
+
+    if (conversationId) {
+      const { data: conversation, error } = await supabase
+        .from("assistant_conversations")
+        .select("id")
+        .eq("id", conversationId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error || !conversation) return errorResponse("That conversation could not be found.", 404);
+
+      const { data: previousMessages, error: historyError } = await supabase
+        .from("assistant_messages")
+        .select("role, content")
+        .eq("conversation_id", conversationId)
+        .eq("user_id", user.id)
+        .in("role", ["user", "assistant"])
+        .order("created_at", { ascending: false })
+        .limit(20);
+
+      if (historyError) return errorResponse("Could not load this conversation.", 500);
+      history = (previousMessages || [])
+        .reverse()
+        .map((item) => ({ role: item.role as ChatMessage["role"], content: item.content }));
+    }
+
+    // Each lookup is explicitly scoped to the authenticated owner; RLS remains
+    // the second layer of protection. Keep this context small and text-only.
+    const now = new Date().toISOString();
+    const [memoriesResult, remindersResult, eventsResult, tasksResult, opportunitiesResult, achievementsResult] = await Promise.all([
+      supabase.from("memories").select("title,summary,content,category,deadline,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(8),
+      supabase.from("reminders").select("title,reminder_at,completed,reminder_kind").eq("user_id", user.id).eq("completed", false).gte("reminder_at", now).order("reminder_at").limit(8),
+      supabase.from("calendar_events").select("title,description,starts_at,ends_at,category,all_day").eq("user_id", user.id).gte("starts_at", now).order("starts_at").limit(8),
+      supabase.from("action_items").select("title,description,status,priority,due_at,category").eq("user_id", user.id).neq("status", "Completed").order("due_at", { ascending: true, nullsFirst: false }).limit(8),
+      supabase.from("opportunities").select("title,organization,description,category,status,priority,deadline,personal_notes").eq("user_id", user.id).order("deadline", { ascending: true, nullsFirst: false }).limit(6),
+      supabase.from("achievements").select("title,description,organization,achieved_at,category").eq("user_id", user.id).order("achieved_at", { ascending: false }).limit(6),
+    ]);
+    const context = {
+      recent_memories: memoriesResult.data || [],
+      upcoming_reminders: remindersResult.data || [],
+      upcoming_calendar_events: eventsResult.data || [],
+      open_action_items: tasksResult.data || [],
+      opportunities: opportunitiesResult.data || [],
+      recent_achievements: achievementsResult.data || [],
+    };
+    // Clip free-text fields and total context to avoid oversized provider requests.
+    const contextText = JSON.stringify(context, (_key, value) =>
+      typeof value === "string" ? value.slice(0, 700) : value
+    ).slice(0, 14_000);
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    const contents = [...history, { role: "user" as const, content: message }].map((item) => ({
+      role: item.role === "assistant" ? "model" : "user",
+      parts: [{ text: item.content }],
+    }));
+
+    let assistantReply = "";
+    let lastStatus = 502;
+    let lastMessage = "";
+
+    for (const model of getGeminiModelCandidates()) {
+      let response: Response;
+      try {
+        response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: `You are TraceMind AI, a thoughtful assistant for organizing ideas and answering questions. Be clear, useful, and concise. The following private TraceMind data belongs only to the authenticated user. Use it when relevant, distinguish facts from suggestions, and say when the requested information is not present.\n\nUser's TraceMind context (JSON):\n${contextText}` }],
+              },
+              contents,
+              generationConfig: { temperature: 0.55, maxOutputTokens: 1200 },
+            }),
+            signal: AbortSignal.timeout(25_000),
+          }
+        );
+      } catch (error) {
+        lastStatus = 503;
+        lastMessage = error instanceof Error && error.name === "TimeoutError" ? "timeout" : "connection";
+        break;
+      }
+
+      const payload = await response.json().catch(() => null);
+      if (response.ok) {
+        assistantReply = payload?.candidates?.[0]?.content?.parts
+          ?.map((part: { text?: string }) => part.text || "")
+          .join("")
+          .trim() || "";
+        if (assistantReply) break;
+        lastMessage = "empty response";
+        break;
+      }
+
+      lastStatus = response.status;
+      lastMessage = typeof payload?.error?.message === "string" ? payload.error.message : "provider error";
+      if (!isRetryableModelError(lastStatus, lastMessage)) break;
+    }
+
+    if (!assistantReply) {
+      const status = lastStatus === 429 ? 429 : [401, 403, 503].includes(lastStatus) ? 503 : 502;
+      const messageForUser = lastStatus === 429
+        ? "The AI service is busy. Please try again shortly."
+        : [401, 403].includes(lastStatus)
+          ? "TraceMind AI is not authorized. Check the server-side Gemini API key."
+          : lastStatus === 503
+            ? "TraceMind AI could not connect to the AI service. Please try again."
+            : "TraceMind AI could not generate a reply. Please try again.";
+      console.error("TraceMind assistant response failed:", lastStatus, lastMessage);
+      return NextResponse.json({ error: messageForUser, conversationId }, { status });
+    }
+
+    if (!conversationId) {
+      const title = message.length > 72 ? `${message.slice(0, 69)}…` : message;
+      const { data: conversation, error } = await supabase
+        .from("assistant_conversations")
+        .insert({ user_id: user.id, title })
+        .select("id")
+        .single();
+      if (error || !conversation) return errorResponse("The reply was generated, but the conversation could not be saved.", 500);
+      conversationId = conversation.id;
+    }
+
+    const { error: saveError } = await supabase
+      .from("assistant_messages")
+      .insert([
+        { conversation_id: conversationId, user_id: user.id, role: "user", content: message },
+        { conversation_id: conversationId, user_id: user.id, role: "assistant", content: assistantReply },
+      ]);
+
+    if (saveError) {
+      console.error("Could not save TraceMind assistant messages:", saveError.message);
+      return errorResponse("The reply was generated, but the conversation could not be saved.", 500);
+    }
+
+    const { error: updateError } = await supabase
+      .from("assistant_conversations")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", conversationId)
+      .eq("user_id", user.id);
+    if (updateError) console.error("Could not update assistant conversation timestamp:", updateError.message);
+
+    return NextResponse.json({ conversationId, reply: assistantReply });
+  } catch (error) {
+    console.error("TraceMind assistant request failed:", error instanceof Error ? error.message : "Unknown error");
+    return errorResponse("Could not send your message. Please try again.", 500);
+  }
+}

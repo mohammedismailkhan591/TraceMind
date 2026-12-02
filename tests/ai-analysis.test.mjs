@@ -197,3 +197,162 @@ test('Search matches memory content and transcripts in addition to title and sum
   const resultsNone = searchMemories('nonexistent term 12345');
   assert.equal(resultsNone.length, 0);
 });
+
+test('smart deadline resolution understands relative and explicit dates across timezones', async () => {
+  const {
+    resolveDateExpression,
+    extractSmartDeadlines,
+    isoToDateTimeLocalInZone,
+    dateTimeLocalInZoneToISO,
+  } = await import('../lib/ai-analysis.js');
+
+  const referenceNow = new Date('2026-06-10T04:30:00.000Z'); // Wed, 10 Jun 2026 10:00 IST / 00:30 EDT
+
+  const tomorrow = resolveDateExpression('Tomorrow', {
+    referenceNow,
+    timeZone: 'Asia/Kolkata',
+    eventName: 'Hackathon submission',
+  });
+  assert.ok(tomorrow);
+  assert.equal(tomorrow.isConfirmed, true);
+  assert.equal(tomorrow.date, '2026-06-11');
+  assert.equal(tomorrow.timeZone, 'Asia/Kolkata');
+
+  const nextMonday = resolveDateExpression('Next Monday', {
+    referenceNow,
+    timeZone: 'Asia/Kolkata',
+  });
+  assert.ok(nextMonday);
+  assert.equal(nextMonday.isConfirmed, true);
+  assert.equal(nextMonday.date, '2026-06-15');
+
+  const withinDays = resolveDateExpression('Within 3 days', {
+    referenceNow,
+    timeZone: 'Asia/Kolkata',
+  });
+  assert.ok(withinDays);
+  assert.equal(withinDays.isConfirmed, true);
+  assert.equal(withinDays.date, '2026-06-13');
+
+  const endOfMonth = resolveDateExpression('Until the end of this month', {
+    referenceNow,
+    timeZone: 'Asia/Kolkata',
+  });
+  assert.ok(endOfMonth);
+  assert.equal(endOfMonth.isConfirmed, true);
+  assert.equal(endOfMonth.date, '2026-06-30');
+
+  const explicitIst = resolveDateExpression('15 December 2026, 11:59 PM', {
+    referenceNow,
+    timeZone: 'Asia/Kolkata',
+  });
+  assert.ok(explicitIst);
+  assert.equal(explicitIst.isConfirmed, true);
+  assert.equal(explicitIst.date, '2026-12-15');
+  assert.equal(explicitIst.time, '23:59');
+  assert.equal(explicitIst.deadlineISO, '2026-12-15T23:59:00+05:30');
+  assert.equal(new Date(explicitIst.deadlineISO).toISOString(), '2026-12-15T18:29:00.000Z');
+  assert.equal(isoToDateTimeLocalInZone(explicitIst.deadlineISO, 'Asia/Kolkata'), '2026-12-15T23:59');
+
+  const explicitNy = resolveDateExpression('15 December 2026, 11:59 PM', {
+    referenceNow,
+    timeZone: 'America/New_York',
+  });
+  assert.ok(explicitNy);
+  assert.equal(explicitNy.isConfirmed, true);
+  assert.equal(explicitNy.deadlineISO, '2026-12-15T23:59:00-05:00');
+  assert.equal(new Date(explicitNy.deadlineISO).toISOString(), '2026-12-16T04:59:00.000Z');
+  assert.equal(
+    dateTimeLocalInZoneToISO('2026-12-15T23:59', 'America/New_York'),
+    '2026-12-15T23:59:00-05:00'
+  );
+
+  const extracted = extractSmartDeadlines(
+    'Submit your Google Summer Internship application before 15 December 2026, 11:59 PM.',
+    { referenceNow, timeZone: 'Asia/Kolkata', fallbackTitle: 'Internship' }
+  );
+  assert.ok(extracted.length >= 1);
+  assert.equal(extracted[0].isConfirmed, true);
+  assert.equal(extracted[0].date, '2026-12-15');
+  assert.equal(extracted[0].time, '23:59');
+});
+
+test('ambiguous dates require confirmation and non-deadlines stay empty', async () => {
+  const {
+    resolveDateExpression,
+    extractSmartDeadlines,
+    normalizeAnalysisResult,
+    buildAnalysisPrompt,
+  } = await import('../lib/ai-analysis.js');
+
+  const referenceNow = new Date('2026-06-10T04:30:00.000Z');
+
+  const ambiguous = resolveDateExpression('Before December 15', {
+    referenceNow,
+    timeZone: 'Asia/Kolkata',
+  });
+  assert.ok(ambiguous);
+  assert.equal(ambiguous.isConfirmed, false);
+
+  const normalizedAmbiguous = normalizeAnalysisResult(
+    {
+      title: 'Grant application',
+      summary: 'Apply before December 15.',
+      deadlines: [
+        {
+          eventName: 'Grant application',
+          deadlineType: 'application',
+          originalText: 'Before December 15',
+          confidence: 0.72,
+          isConfirmed: false,
+        },
+      ],
+    },
+    {
+      timeZone: 'Asia/Kolkata',
+      referenceNow,
+      sourceTexts: ['Apply before December 15.'],
+    }
+  );
+  assert.equal(normalizedAmbiguous.deadlineISO, null);
+  assert.equal(normalizedAmbiguous.deadlineDetectionStatus, 'needs_confirmation');
+  assert.ok(normalizedAmbiguous.deadlines.length >= 1);
+  assert.equal(normalizedAmbiguous.deadlines[0].isConfirmed, false);
+
+  assert.equal(
+    resolveDateExpression('TBA', { referenceNow, timeZone: 'Asia/Kolkata' }),
+    null
+  );
+  assert.deepEqual(
+    extractSmartDeadlines('Notes about architecture and database indexing.', {
+      referenceNow,
+      timeZone: 'Asia/Kolkata',
+    }),
+    []
+  );
+
+  const normalizedNone = normalizeAnalysisResult(
+    {
+      title: 'Architecture notes',
+      summary: 'Notes about architecture and database indexing.',
+    },
+    {
+      timeZone: 'Asia/Kolkata',
+      referenceNow,
+      sourceTexts: ['Notes about architecture and database indexing.'],
+    }
+  );
+  assert.equal(normalizedNone.deadlineISO, null);
+  assert.equal(normalizedNone.deadlineDetectionStatus, 'none');
+  assert.deepEqual(normalizedNone.deadlines, []);
+
+  const prompt = buildAnalysisPrompt({
+    captureType: 'link',
+    link: 'https://example.org/fellowship',
+    linkContent: 'Applications close 15 December 2026, 11:59 PM IST.',
+    timeZone: 'America/New_York',
+    referenceNow,
+  });
+  assert.ok(prompt.includes('America/New_York'));
+  assert.ok(prompt.includes('Applications close 15 December 2026, 11:59 PM IST.'));
+});

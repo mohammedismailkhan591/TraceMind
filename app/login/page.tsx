@@ -8,6 +8,7 @@ import { createClient, isSupabaseConfigured, SUPABASE_SETUP_MESSAGE } from "../.
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -183,11 +184,12 @@ export default function Login() {
           {/* EMAIL */}
           <form onSubmit={handleLogin}>
 
-            <label className="label">
+            <label className="label" htmlFor="login-email">
               Email
             </label>
 
             <input
+              id="login-email"
               className="input"
               type="email"
               placeholder="you@example.com"
@@ -196,18 +198,30 @@ export default function Login() {
               autoComplete="email"
             />
 
-            <label className="label">
+            <label className="label" htmlFor="login-password">
               Password
             </label>
 
-            <input
-              className="input"
-              type="password"
-              placeholder="Your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-            />
+            <div className="password-field">
+              <input
+                id="login-password"
+                className="input"
+                type={showPassword ? "text" : "password"}
+                placeholder="Your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                className="password-toggle"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
 
             <div className="forgot-row">
               <a

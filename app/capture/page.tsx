@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -11,6 +10,15 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "../../lib/supabase";
+import {
+  DEFAULT_TIME_ZONE,
+  dateTimeLocalInZoneToISO,
+  extractSmartDeadlines,
+  isoToDateTimeLocalInZone,
+  normalizeTimeZone,
+  type ExtractedDeadline,
+} from "../../lib/ai-analysis";
+import { buildDeadlineReminderSchedule } from "../../lib/deadline-reminders.js";
 
 type CaptureType = "image" | "pdf" | "link" | "text" | "voice";
 
@@ -143,6 +151,19 @@ export default function CapturePage() {
   const [loading, setLoading] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
 
+  const [userTimeZone, setUserTimeZone] = useState<string>(DEFAULT_TIME_ZONE);
+  const [deadlineRemindersEnabled, setDeadlineRemindersEnabled] = useState<boolean>(true);
+  const [manualDeadlineEdited, setManualDeadlineEdited] = useState(false);
+  const [deadlineSource, setDeadlineSource] = useState<"none" | "ai" | "manual">("none");
+  const [detectedDeadlines, setDetectedDeadlines] = useState<ExtractedDeadline[]>([]);
+  const [selectedDeadlineId, setSelectedDeadlineId] = useState<string | null>(null);
+  const [deadlineScanState, setDeadlineScanState] = useState<
+    "idle" | "scanning" | "detected" | "needs_confirmation" | "none" | "error"
+  >("idle");
+  const [deadlineScanError, setDeadlineScanError] = useState("");
+  const scanAbortRef = useRef<AbortController | null>(null);
+  const lastScanSignatureRef = useRef<string>("");
+
   const [status, setStatus] = useState<{
     type: "success" | "error";
     text: string;
@@ -274,6 +295,11 @@ export default function CapturePage() {
       stopRecordingTimer();
       stopMicrophoneTracks();
 
+      if (scanAbortRef.current) {
+        scanAbortRef.current.abort();
+        scanAbortRef.current = null;
+      }
+
       if (retryTimeoutRef.current) {
         clearTimeout(retryTimeoutRef.current);
         retryTimeoutRef.current = null;
@@ -296,12 +322,59 @@ export default function CapturePage() {
     };
   }, [supabase, stopMicrophoneTracks, stopRecordingTimer]);
 
+  useEffect(() => {
+    if (!signedIn) return;
+    let active = true;
+
+    async function loadNotificationPreferences() {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user || !active) return;
+
+        const { data: preferences } = await supabase
+          .from("notification_preferences")
+          .select("deadline_reminders, timezone")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (!active || !preferences) return;
+        setUserTimeZone(normalizeTimeZone(preferences.timezone));
+        setDeadlineRemindersEnabled(preferences.deadline_reminders !== false);
+      } catch {
+        // Default to Asia/Kolkata and reminders enabled if preferences could not be fetched.
+      }
+    }
+
+    void loadNotificationPreferences();
+
+    return () => {
+      active = false;
+    };
+  }, [signedIn, supabase]);
+
+  function resetDeadlineDetection() {
+    if (scanAbortRef.current) {
+      scanAbortRef.current.abort();
+      scanAbortRef.current = null;
+    }
+    lastScanSignatureRef.current = "";
+    setManualDeadlineEdited(false);
+    setDeadlineSource("none");
+    setDetectedDeadlines([]);
+    setSelectedDeadlineId(null);
+    setDeadlineScanState("idle");
+    setDeadlineScanError("");
+  }
+
   function changeType(type: CaptureType) {
     if (recording) {
       stopRecording();
     }
 
     clearRecording();
+    resetDeadlineDetection();
 
     setCaptureType(type);
     setFile(null);
@@ -597,10 +670,340 @@ export default function CapturePage() {
     );
   }
 
+  async function readSourceFileAsBase64(sourceFile: File) {
+    const mimeType = (sourceFile.type || "application/octet-stream")
+      .split(";")[0]
+      .trim();
+
+    const fileBase64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        const result = String(reader.result ?? "");
+
+        resolve(
+          result.includes(",")
+            ? result.slice(result.indexOf(",") + 1)
+            : result
+        );
+      };
+
+      reader.onerror = () => {
+        reject(new Error("Could not read the selected file."));
+      };
+
+      reader.readAsDataURL(sourceFile);
+    });
+
+    return { fileBase64, mimeType };
+  }
+
+  const applyDetectedDeadlines = useCallback(
+    (
+      candidates: ExtractedDeadline[],
+      statusFromApi: "detected" | "needs_confirmation" | "none",
+      responseTimeZone?: string
+    ) => {
+      const tz = normalizeTimeZone(responseTimeZone || userTimeZone);
+      if (responseTimeZone) {
+        setUserTimeZone(tz);
+      }
+
+      setDetectedDeadlines(candidates);
+
+      if (candidates.length === 0) {
+        setSelectedDeadlineId(null);
+        setDeadlineScanState("none");
+        if (!manualDeadlineEdited && deadlineSource === "ai") {
+          setDeadline("");
+          setDeadlineSource("none");
+        }
+        return;
+      }
+
+      const primaryConfirmed =
+        candidates.find((item) => item.isConfirmed) ?? null;
+
+      if (primaryConfirmed) {
+        setSelectedDeadlineId(primaryConfirmed.id);
+        setDeadlineScanState("detected");
+        if (!manualDeadlineEdited) {
+          const localValue = isoToDateTimeLocalInZone(
+            primaryConfirmed.deadlineISO,
+            tz
+          );
+          if (localValue) {
+            setDeadline(localValue);
+            setDeadlineSource("ai");
+          }
+        }
+        return;
+      }
+
+      // Ambiguous or year-inferred date: present for user confirmation without assuming confirmed.
+      setSelectedDeadlineId(candidates[0].id);
+      setDeadlineScanState(
+        statusFromApi === "none" ? "none" : "needs_confirmation"
+      );
+      if (!manualDeadlineEdited && deadlineSource === "ai") {
+        setDeadline("");
+        setDeadlineSource("none");
+      }
+    },
+    [deadlineSource, manualDeadlineEdited, userTimeZone]
+  );
+
+  function selectDetectedDeadline(candidate: ExtractedDeadline) {
+    const tz = normalizeTimeZone(candidate.timeZone || userTimeZone);
+    const localValue = isoToDateTimeLocalInZone(candidate.deadlineISO, tz);
+    if (!localValue) return;
+
+    setDeadline(localValue);
+    setSelectedDeadlineId(candidate.id);
+    setDeadlineSource("ai");
+    setManualDeadlineEdited(false);
+    setDeadlineScanState("detected");
+    setDeadlineScanError("");
+  }
+
+  function formatDeadlinePreview(isoString: string, tz: string) {
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone: normalizeTimeZone(tz),
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(date);
+  }
+
+  // Automatic background deadline scanning across all capture types.
+  useEffect(() => {
+    if (!signedIn || loading || aiLoading || recording) return;
+
+    const trimmedText = text.trim();
+    const trimmedLink = link.trim();
+    const sourceFile = createSourceFile();
+
+    const hasLink =
+      captureType === "link" && /^https?:\/\/\S+\.\S+/i.test(trimmedLink);
+    const hasText = captureType === "text" && trimmedText.length >= 6;
+    const hasFile =
+      (captureType === "image" ||
+        captureType === "pdf" ||
+        captureType === "voice") &&
+      Boolean(sourceFile);
+
+    if (!hasLink && !hasText && !hasFile) {
+      return;
+    }
+
+    if (sourceFile && sourceFile.size > 8 * 1024 * 1024) {
+      return;
+    }
+
+    const signature = [
+      captureType,
+      sourceFile ? `${sourceFile.name}:${sourceFile.size}:${sourceFile.lastModified}` : "",
+      trimmedLink,
+      trimmedText,
+      userTimeZone,
+    ].join("|");
+
+    if (signature === lastScanSignatureRef.current) {
+      return;
+    }
+
+    // For typed text, provide immediate deterministic smart date preview while typing.
+    if (hasText && !manualDeadlineEdited) {
+      const quickMatches = extractSmartDeadlines(trimmedText, {
+        timeZone: userTimeZone,
+        fallbackTitle: title.trim() || "Text note",
+      });
+      if (quickMatches.length > 0) {
+        const quickStatus = quickMatches.some((item) => item.isConfirmed)
+          ? "detected"
+          : "needs_confirmation";
+        applyDetectedDeadlines(quickMatches, quickStatus, userTimeZone);
+      }
+    }
+
+    const delayMs = hasFile ? 350 : 850;
+    const timer = window.setTimeout(async () => {
+      if (!mountedRef.current) return;
+
+      if (scanAbortRef.current) {
+        scanAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      scanAbortRef.current = controller;
+
+      lastScanSignatureRef.current = signature;
+      setDeadlineScanState("scanning");
+      setDeadlineScanError("");
+
+      try {
+        let fileBase64 = "";
+        let mimeType = "";
+
+        if (sourceFile) {
+          const encoded = await readSourceFileAsBase64(sourceFile);
+          fileBase64 = encoded.fileBase64;
+          mimeType = encoded.mimeType;
+        }
+
+        const response = await fetch("/api/ai/analyze", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            captureType,
+            text: trimmedText,
+            link: hasLink ? trimmedLink : "",
+            fileBase64,
+            mimeType,
+            timeZone: userTimeZone,
+            scanOnly: true,
+          }),
+        });
+
+        const result = await response.json().catch(() => ({}));
+        if (controller.signal.aborted || !mountedRef.current) return;
+
+        if (!response.ok) {
+          throw new Error(
+            result?.error || "Automatic deadline scan is currently unavailable."
+          );
+        }
+
+        const deadlines = Array.isArray(result.deadlines)
+          ? (result.deadlines as ExtractedDeadline[])
+          : [];
+        const statusFromApi =
+          result.deadlineDetectionStatus === "detected" ||
+          result.deadlineDetectionStatus === "needs_confirmation"
+            ? result.deadlineDetectionStatus
+            : "none";
+
+        applyDetectedDeadlines(deadlines, statusFromApi, result.timeZone);
+      } catch (err) {
+        if (
+          controller.signal.aborted ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) {
+          return;
+        }
+        setDeadlineScanState("error");
+        setDeadlineScanError(
+          err instanceof Error
+            ? err.message
+            : "Could not scan automatically. Click Analyze with AI or enter a deadline manually."
+        );
+      }
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    signedIn,
+    loading,
+    aiLoading,
+    recording,
+    captureType,
+    file,
+    audioBlob,
+    link,
+    text,
+    title,
+    userTimeZone,
+    manualDeadlineEdited,
+    applyDetectedDeadlines,
+  ]);
+
+  async function syncMemoryReminders(
+    uid: string,
+    memoryId: string,
+    memoryTitle: string,
+    deadlineIso: string
+  ) {
+    const deadlineTime = new Date(deadlineIso).getTime();
+    if (!Number.isFinite(deadlineTime) || deadlineTime <= Date.now()) {
+      return;
+    }
+
+    try {
+      const { data: prefs } = await supabase
+        .from("notification_preferences")
+        .select("deadline_reminders")
+        .eq("user_id", uid)
+        .maybeSingle();
+
+      if (prefs?.deadline_reminders === false) {
+        return;
+      }
+
+      const schedule = buildDeadlineReminderSchedule(deadlineIso);
+      if (schedule.length === 0) return;
+
+      const { data: existingRows } = await supabase
+        .from("reminders")
+        .select("reminder_kind")
+        .eq("user_id", uid)
+        .eq("memory_id", memoryId);
+
+      const existingKinds = new Set(
+        (existingRows ?? [])
+          .map((row: { reminder_kind?: string | null }) => row.reminder_kind)
+          .filter(Boolean)
+      );
+
+      for (const windowItem of schedule) {
+        if (existingKinds.has(windowItem.kind)) {
+          continue;
+        }
+
+        const { error: insertError } = await supabase.from("reminders").insert({
+          user_id: uid,
+          memory_id: memoryId,
+          title: `${memoryTitle} · ${windowItem.label}`,
+          reminder_at: windowItem.reminderAt,
+          completed: false,
+          reminder_kind: windowItem.kind,
+        });
+
+        // Ignore duplicate constraint errors if DB trigger inserted concurrently.
+        if (
+          insertError &&
+          insertError.code !== "23505" &&
+          !/duplicate/i.test(insertError.message)
+        ) {
+          console.error(
+            "Could not schedule reminder interval:",
+            insertError.message
+          );
+        }
+      }
+    } catch (err) {
+      console.error("Reminder integration error:", err);
+    }
+  }
+
   async function analyzeWithAI() {
     if (aiLoading || loading) return;
 
     resetStatus();
+
+    if (scanAbortRef.current) {
+      scanAbortRef.current.abort();
+      scanAbortRef.current = null;
+    }
 
     const originalText = text;
     const originalLink = link;
@@ -631,35 +1034,17 @@ export default function CapturePage() {
     }
 
     setAiLoading(true);
+    setDeadlineScanState("scanning");
+    setDeadlineScanError("");
 
     try {
       let fileBase64 = "";
       let mimeType = "";
 
       if (sourceFile) {
-        mimeType = (sourceFile.type || "application/octet-stream")
-          .split(";")[0]
-          .trim();
-
-        fileBase64 = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-
-          reader.onload = () => {
-            const result = String(reader.result ?? "");
-
-            resolve(
-              result.includes(",")
-                ? result.slice(result.indexOf(",") + 1)
-                : result
-            );
-          };
-
-          reader.onerror = () => {
-            reject(new Error("Could not read the selected file."));
-          };
-
-          reader.readAsDataURL(sourceFile);
-        });
+        const encoded = await readSourceFileAsBase64(sourceFile);
+        fileBase64 = encoded.fileBase64;
+        mimeType = encoded.mimeType;
       }
 
       const response = await fetch("/api/ai/analyze", {
@@ -673,6 +1058,7 @@ export default function CapturePage() {
           link: originalLink,
           fileBase64,
           mimeType,
+          timeZone: userTimeZone,
         }),
       });
 
@@ -711,17 +1097,18 @@ export default function CapturePage() {
         setIsImportant(result.isImportant);
       }
 
-      if (result.deadlineISO) {
-        const date = new Date(result.deadlineISO);
+      const deadlinesList = Array.isArray(result.deadlines)
+        ? (result.deadlines as ExtractedDeadline[])
+        : [];
+      const detectionStatus =
+        result.deadlineDetectionStatus === "detected" ||
+        result.deadlineDetectionStatus === "needs_confirmation"
+          ? result.deadlineDetectionStatus
+          : deadlinesList.length > 0
+          ? "detected"
+          : "none";
 
-        if (!Number.isNaN(date.getTime())) {
-          const local = new Date(
-            date.getTime() - date.getTimezoneOffset() * 60000
-          );
-
-          setDeadline(local.toISOString().slice(0, 16));
-        }
-      }
+      applyDetectedDeadlines(deadlinesList, detectionStatus, result.timeZone);
 
       if (
         !originalText.trim() &&
@@ -738,6 +1125,12 @@ export default function CapturePage() {
       });
     } catch (error) {
       console.error("TraceMind AI analysis error:", error);
+      setDeadlineScanState("error");
+      setDeadlineScanError(
+        error instanceof Error
+          ? error.message
+          : "Deadline scanning failed."
+      );
 
       setStatus({
         type: "error",
@@ -819,6 +1212,18 @@ export default function CapturePage() {
       return;
     }
 
+    let deadlineIso: string | null = null;
+    if (deadline.trim()) {
+      deadlineIso = dateTimeLocalInZoneToISO(deadline.trim(), userTimeZone);
+      if (!deadlineIso || !Number.isFinite(new Date(deadlineIso).getTime())) {
+        setStatus({
+          type: "error",
+          text: "Enter a valid deadline date and time.",
+        });
+        return;
+      }
+    }
+
     setLoading(true);
 
     let createdMemoryId: string | null = null;
@@ -826,6 +1231,9 @@ export default function CapturePage() {
 
     try {
       const user = await getAuthenticatedUser();
+      const activeDetection =
+        detectedDeadlines.find((item) => item.id === selectedDeadlineId) ??
+        null;
 
       const { data: memory, error: memoryError } = await supabase
         .from("memories")
@@ -837,9 +1245,7 @@ export default function CapturePage() {
           source_url: captureType === "link" ? link.trim() : null,
           content: text.trim() || null,
           summary: summary.trim() || null,
-          deadline: deadline
-            ? new Date(deadline).toISOString()
-            : null,
+          deadline: deadlineIso,
           is_favorite: isImportant,
           metadata: {
             capture_type: captureType,
@@ -850,6 +1256,16 @@ export default function CapturePage() {
                 : "pending_analysis",
             ai_tags: aiTags,
             is_important: isImportant,
+            deadline_detection: deadlineIso
+              ? {
+                  source: deadlineSource,
+                  time_zone: userTimeZone,
+                  event_name: activeDetection?.eventName ?? title.trim(),
+                  deadline_type: activeDetection?.deadlineType ?? "other",
+                  original_text: activeDetection?.originalText ?? null,
+                  confidence: activeDetection?.confidence ?? null,
+                }
+              : null,
           },
         })
         .select("id")
@@ -910,65 +1326,21 @@ export default function CapturePage() {
           );
         }
       }
-            // Automatically save deadline reminders to Supabase.
-      if (deadline) {
-        const deadlineTime = new Date(deadline).getTime();
-        const now = Date.now();
 
-        if (!Number.isFinite(deadlineTime)) {
-          throw new Error("Please enter a valid deadline.");
-        }
-
-        const reminderWindows = [
-          {
-            kind: "24_hours",
-            label: "24 hours before",
-            milliseconds: 24 * 60 * 60 * 1000,
-          },
-          {
-            kind: "7_hours",
-            label: "7 hours before",
-            milliseconds: 7 * 60 * 60 * 1000,
-          },
-          {
-            kind: "1_hour",
-            label: "1 hour before",
-            milliseconds: 60 * 60 * 1000,
-          },
-        ];
-
-        const remindersToSave = reminderWindows
-          .map((window) => ({
-            user_id: user.id,
-            memory_id: memory.id,
-            title: `${title.trim()} · ${window.label}`,
-            reminder_at: new Date(
-              deadlineTime - window.milliseconds
-            ).toISOString(),
-            completed: false,
-            reminder_kind: window.kind,
-          }))
-          .filter(
-            (reminder) =>
-              new Date(reminder.reminder_at).getTime() > now
-          );
-
-        if (remindersToSave.length > 0) {
-          const { error: reminderError } = await supabase
-            .from("reminders")
-            .insert(remindersToSave);
-
-          if (reminderError) {
-            throw new Error(
-              `Memory could not finish saving its reminders: ${reminderError.message}`
-            );
-          }
-        }
+      if (deadlineIso) {
+        await syncMemoryReminders(
+          user.id,
+          memory.id,
+          title.trim(),
+          deadlineIso
+        );
       }
 
       setStatus({
         type: "success",
-        text: "Your memory has been saved successfully.",
+        text: deadlineIso
+          ? "Your memory and deadline reminders have been saved successfully."
+          : "Your memory has been saved successfully.",
       });
 
       setTitle("");
@@ -981,6 +1353,7 @@ export default function CapturePage() {
       setIsImportant(false);
       setFile(null);
       clearRecording();
+      resetDeadlineDetection();
 
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -1142,17 +1515,7 @@ if (!signedIn) {
       <div className="auth-content">
         <header className="auth-header">
           <div className="auth-brand">
-  <div className="auth-logo">
-    <span>T</span>
-  </div>
-
-  <div className="auth-brand-copy">
-    <strong>
-      <span className="brand-trace">Trace</span>
-      <span className="brand-mind">Mind</span>
-    </strong>
-  </div>
-</div>
+          </div>
           <div className="auth-secure-badge">
             <span className="auth-live-dot" />
             Your personal memory space
@@ -1223,10 +1586,6 @@ if (!signedIn) {
             <div className="memory-orbit orbit-inner" />
 
             <div className="memory-center">
-<div className="memory-center-logo">
-  <span>T</span>
-</div>              <span>TraceMind</span>
-              <small>REMEMBER MORE</small>
             </div>
 
             <div className="memory-float memory-note">
@@ -1401,74 +1760,6 @@ if (!signedIn) {
           padding: 27px 0;
           border-bottom: 1px solid rgba(222, 220, 239, 0.8);
           animation: auth-enter 0.7s ease both;
-        }
-
-        .auth-brand {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-        }
-
-        .auth-logo,
-.memory-center-logo {
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: #7048e8;
-  color: #ffffff;
-  font-weight: 900;
-  box-shadow: 0 6px 18px rgba(112, 72, 232, 0.22);
-}
-
-.auth-logo span {
-  font-size: 24px;
-  font-weight: 900;
-  line-height: 1;
-}
-
-        .auth-logo {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  place-items: center;
-  border-radius: 11px;
-  background: #6c5af0;
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(103, 88, 232, 0.22);
-}
-
-.auth-logo span {
-  font-size: 20px;
-  font-weight: 900;
-  line-height: 1;
-}
-
-        .auth-brand-copy {
-          display: grid;
-          gap: 4px;
-        }
-
-        .auth-brand-copy strong {
-  display: flex;
-  align-items: center;
-  font-size: 19px;
-  font-weight: 850;
-  letter-spacing: -0.7px;
-}
-
-.brand-trace {
-  color: #171717;
-}
-
-.brand-mind {
-  color: #6758e8;
-}
-        .auth-brand-copy > span {
-          color: #9693b3;
-          font-size: 8px;
-          font-weight: 850;
-          letter-spacing: 1.8px;
         }
 
         .auth-secure-badge {
@@ -2570,18 +2861,211 @@ if (!signedIn) {
               />
             </label>
 
-            <label className="field block deadline-field">
-              <span>Deadline or reminder date</span>
-              <input
-                type="datetime-local"
-                value={deadline}
-                onChange={(event) => setDeadline(event.target.value)}
-              />
+            <div className="field block deadline-field">
+              <div className="deadline-label-row">
+                <span>Deadline or reminder date</span>
+
+                {deadlineScanState === "scanning" ? (
+                  <span className="deadline-pill scanning" role="status">
+                    <span className="mini-spinner" aria-hidden="true" />
+                    AI scanning for deadlines…
+                  </span>
+                ) : deadline && deadlineSource === "ai" ? (
+                  <span className="deadline-pill detected">
+                    ✦ AI detected
+                  </span>
+                ) : deadline && deadlineSource === "manual" ? (
+                  <span className="deadline-pill manual">
+                    Manual entry
+                  </span>
+                ) : deadlineScanState === "needs_confirmation" ? (
+                  <span className="deadline-pill review">
+                    Needs confirmation
+                  </span>
+                ) : deadlineScanState === "none" ? (
+                  <span className="deadline-pill none">
+                    No deadline detected
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="deadline-input-row">
+                <input
+                  type="datetime-local"
+                  aria-label="Deadline or reminder date"
+                  value={deadline}
+                  onChange={(event) => {
+                    const nextVal = event.target.value;
+                    setDeadline(nextVal);
+                    if (nextVal) {
+                      setManualDeadlineEdited(true);
+                      setDeadlineSource("manual");
+                    } else {
+                      setManualDeadlineEdited(false);
+                      setDeadlineSource("none");
+                      setSelectedDeadlineId(null);
+                    }
+                  }}
+                />
+
+                {deadline && (
+                  <button
+                    type="button"
+                    className="deadline-clear-button"
+                    onClick={() => {
+                      setDeadline("");
+                      setManualDeadlineEdited(true);
+                      setDeadlineSource("none");
+                      setSelectedDeadlineId(null);
+                    }}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {deadline && (() => {
+                const iso = dateTimeLocalInZoneToISO(deadline, userTimeZone);
+                if (!iso) return null;
+                const activeMatch =
+                  detectedDeadlines.find((item) => item.id === selectedDeadlineId) ?? null;
+
+                return (
+                  <div className="deadline-confirmed-card">
+                    <div className="deadline-confirmed-top">
+                      <strong>
+                        {deadlineSource === "ai"
+                          ? "Deadline detected & ready"
+                          : "Deadline scheduled"}
+                      </strong>
+                      <span className="deadline-tz-tag">{userTimeZone}</span>
+                    </div>
+
+                    <div className="deadline-preview-datetime">
+                      {formatDeadlinePreview(iso, userTimeZone)}
+                    </div>
+
+                    {activeMatch && deadlineSource === "ai" && (
+                      <div className="deadline-meta-grid">
+                        <span>
+                          <strong>Event:</strong> {activeMatch.eventName}
+                        </span>
+                        <span className="deadline-type-chip">
+                          {activeMatch.deadlineType}
+                        </span>
+                        <span className="deadline-confidence-chip">
+                          {Math.round(activeMatch.confidence * 100)}% confidence
+                        </span>
+                      </div>
+                    )}
+
+                    {activeMatch && deadlineSource === "ai" && (
+                      <small className="deadline-quote">
+                        Matched: &ldquo;{activeMatch.originalText}&rdquo;
+                        {!activeMatch.hasExplicitTime
+                          ? " · Time not specified (defaulted to 11:59 PM)"
+                          : ""}
+                      </small>
+                    )}
+
+                    <small className="deadline-reminder-note">
+                      {deadlineRemindersEnabled
+                        ? `Reminders will be scheduled automatically (${userTimeZone}).`
+                        : "Automatic deadline reminders are paused in Settings."}
+                    </small>
+                  </div>
+                );
+              })()}
+
+              {detectedDeadlines.length > 0 &&
+                (deadlineScanState === "needs_confirmation" ||
+                  manualDeadlineEdited ||
+                  detectedDeadlines.length > 1) && (
+                  <div className="deadline-candidates-box">
+                    <div className="deadline-candidates-head">
+                      <strong>
+                        {detectedDeadlines.length > 1
+                          ? "Multiple deadlines detected — select one"
+                          : manualDeadlineEdited
+                          ? "AI also detected a deadline"
+                          : "Suggested deadline (please confirm)"}
+                      </strong>
+                    </div>
+
+                    <div className="deadline-candidates-list">
+                      {detectedDeadlines.map((candidate) => {
+                        const isSelected =
+                          deadlineSource === "ai" &&
+                          selectedDeadlineId === candidate.id;
+
+                        return (
+                          <button
+                            key={candidate.id}
+                            type="button"
+                            className={`deadline-candidate-card ${
+                              isSelected ? "selected" : ""
+                            }`}
+                            onClick={() => selectDetectedDeadline(candidate)}
+                          >
+                            <div className="candidate-top">
+                              <strong>{candidate.eventName}</strong>
+                              <span className="candidate-badges">
+                                <span className="deadline-type-chip">
+                                  {candidate.deadlineType}
+                                </span>
+                                <span className="deadline-confidence-chip">
+                                  {Math.round(candidate.confidence * 100)}%
+                                </span>
+                              </span>
+                            </div>
+
+                            <div className="candidate-date">
+                              {formatDeadlinePreview(
+                                candidate.deadlineISO,
+                                candidate.timeZone || userTimeZone
+                              )}
+                            </div>
+
+                            <div className="candidate-quote">
+                              &ldquo;{candidate.originalText}&rdquo;
+                              {!candidate.isConfirmed && candidate.reason
+                                ? ` · ${candidate.reason}`
+                                : ""}
+                            </div>
+
+                            <span className="candidate-action">
+                              {isSelected
+                                ? "✓ Selected"
+                                : candidate.isConfirmed
+                                ? "Use this deadline"
+                                : "Confirm & use deadline"}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+              {deadlineScanState === "none" && !deadline && (
+                <div className="deadline-empty-notice">
+                  No deadline was found in this content. You can still set one
+                  manually above if needed.
+                </div>
+              )}
+
+              {deadlineScanState === "error" && deadlineScanError && !deadline && (
+                <div className="deadline-empty-notice error">
+                  {deadlineScanError}
+                </div>
+              )}
+
               <small className="field-help">
-                AI may suggest a date from the content. Verify it before
-                saving.
+                AI automatically scans screenshots, PDFs, links, voice notes and
+                text for deadlines in {userTimeZone}. Edit anytime without
+                overwriting your manual entries.
               </small>
-            </label>
+            </div>
 
             {aiTags.length > 0 && (
               <div className="field block tags-field">
@@ -2797,6 +3281,8 @@ if (!signedIn) {
 
         .capture-breadcrumb {
           display: flex;
+          align-items: center;
+
           align-items: center;
           gap: 9px;
           margin-bottom: 18px;
@@ -3169,7 +3655,7 @@ if (!signedIn) {
           height: 48px;
           place-items: center;
           margin-bottom: 13px;
-          border: 1px solid #e5e0ff;
+          border: 1px solid #e5d0ff;
           border-radius: 15px;
           background: #f0edff;
           color: var(--capture-accent);
@@ -3400,6 +3886,330 @@ if (!signedIn) {
 
         .deadline-field {
           margin-top: 19px;
+        }
+
+        .deadline-label-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 8px;
+          color: #4c5269;
+          font-size: 12px;
+          font-weight: 750;
+          letter-spacing: -0.1px;
+        }
+
+        .deadline-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 4px 10px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 700;
+          line-height: 1.2;
+        }
+
+        .deadline-pill.scanning {
+          background: rgba(91, 92, 230, 0.12);
+          color: #5b5ce6;
+        }
+
+        .deadline-pill.ai-detected,
+        .deadline-pill.detected {
+          background: rgba(22, 163, 74, 0.12);
+          color: #15803d;
+        }
+
+        .deadline-pill.manual {
+          background: rgba(59, 130, 246, 0.12);
+          color: #1d4ed8;
+        }
+
+        .deadline-pill.review {
+          background: rgba(217, 119, 6, 0.14);
+          color: #b45309;
+        }
+
+        .deadline-pill.none {
+          background: #f1f5f9;
+          color: #64748b;
+        }
+
+        .mini-spinner {
+          width: 11px;
+          height: 11px;
+          border: 2px solid currentColor;
+          border-right-color: transparent;
+          border-radius: 50%;
+          animation: capture-spin 0.7s linear infinite;
+        }
+
+        .deadline-input-row {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .deadline-input-row input {
+          flex: 1;
+        }
+
+        .deadline-clear-button {
+          min-height: 45px;
+          padding: 0 14px;
+          border: 1px solid #e0e3ed;
+          border-radius: 11px;
+          background: #f8fafc;
+          color: #475569;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: border-color 0.16s ease, color 0.16s ease;
+        }
+
+        .deadline-clear-button:hover {
+          border-color: #cbd5e1;
+          color: #0f172a;
+        }
+
+        .deadline-confirmed-card,
+        .deadline-candidates-box {
+          display: grid;
+          gap: 8px;
+          padding: 13px 14px;
+          border: 1px solid #ded9ff;
+          border-radius: 13px;
+          background: #f7f5ff;
+        }
+
+        .deadline-confirmed-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .deadline-confirmed-top strong {
+          color: #312e81;
+          font-size: 12px;
+          font-weight: 800;
+        }
+
+        .deadline-tz-tag {
+          padding: 3px 8px;
+          border-radius: 999px;
+          background: rgba(91, 92, 230, 0.12);
+          color: #5b5ce6;
+          font-size: 10px;
+          font-weight: 700;
+        }
+
+        .deadline-preview-datetime {
+          color: #1e293b;
+          font-size: 13px;
+          font-weight: 750;
+        }
+
+        .deadline-meta-grid {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 8px;
+          font-size: 11px;
+          color: #475569;
+        }
+
+        .deadline-type-chip {
+          padding: 2px 8px;
+          border-radius: 999px;
+          background: rgba(91, 92, 230, 0.12);
+          color: #4f46e5;
+          font-size: 10px;
+          font-weight: 750;
+          text-transform: capitalize;
+        }
+
+        .deadline-confidence-chip {
+          padding: 2px 8px;
+          border-radius: 999px;
+          background: rgba(22, 163, 74, 0.12);
+          color: #15803d;
+          font-size: 10px;
+          font-weight: 750;
+        }
+
+        .deadline-quote,
+        .deadline-reminder-note {
+          color: #64748b;
+          font-size: 11px;
+          line-height: 1.5;
+        }
+
+        .deadline-candidates-head strong {
+          color: #334155;
+          font-size: 12px;
+          font-weight: 750;
+        }
+
+        .deadline-candidates-list {
+          display: grid;
+          gap: 8px;
+        }
+
+        .deadline-candidate-card {
+          display: grid;
+          gap: 6px;
+          width: 100%;
+          padding: 11px 12px;
+          border: 1px solid #e2e8f0;
+          border-radius: 11px;
+          background: #ffffff;
+          text-align: left;
+          cursor: pointer;
+          transition: border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+
+        .deadline-candidate-card:hover {
+          border-color: #8b5cf6;
+        }
+
+        .deadline-candidate-card.selected {
+          border-color: #6b5ce7;
+          box-shadow: 0 0 0 2px rgba(107, 92, 231, 0.14);
+        }
+
+        .candidate-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .candidate-top strong {
+          color: #1e293b;
+          font-size: 12px;
+          font-weight: 750;
+        }
+
+        .candidate-badges {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+
+        .candidate-date {
+          color: #334155;
+          font-size: 12px;
+          font-weight: 650;
+        }
+
+        .candidate-quote {
+          color: #64748b;
+          font-size: 11px;
+          line-height: 1.45;
+        }
+
+        .candidate-action {
+          color: #5b5ce6;
+          font-size: 11px;
+          font-weight: 750;
+        }
+
+        .deadline-empty-notice {
+          padding: 10px 12px;
+          border: 1px dashed #cbd5e1;
+          border-radius: 11px;
+          background: #f8fafc;
+          color: #64748b;
+          font-size: 11px;
+          line-height: 1.5;
+        }
+
+        .deadline-empty-notice.error {
+          border-color: rgba(220, 38, 38, 0.25);
+          background: rgba(220, 38, 38, 0.06);
+          color: #b91c1c;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-label-row {
+          color: #cbd5e1;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-pill.detected {
+          background: rgba(34, 197, 94, 0.16);
+          color: #4ade80;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-pill.scanning {
+          background: rgba(124, 117, 248, 0.18);
+          color: #c4bfff;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-pill.manual {
+          background: rgba(96, 165, 250, 0.16);
+          color: #93c5fd;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-pill.review {
+          background: rgba(251, 191, 36, 0.16);
+          color: #fbbf24;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-pill.none {
+          background: #1e293b;
+          color: #94a3b8;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-clear-button,
+        :global(html[data-theme="dark"]) .capture-page .deadline-empty-notice {
+          background: #111827;
+          border-color: rgba(148, 163, 184, 0.24);
+          color: #cbd5e1;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-confirmed-card,
+        :global(html[data-theme="dark"]) .capture-page .deadline-candidates-box {
+          background: rgba(124, 117, 248, 0.1);
+          border-color: rgba(124, 117, 248, 0.28);
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-confirmed-top strong,
+        :global(html[data-theme="dark"]) .capture-page .deadline-preview-datetime,
+        :global(html[data-theme="dark"]) .capture-page .deadline-candidates-head strong,
+        :global(html[data-theme="dark"]) .capture-page .candidate-top strong,
+        :global(html[data-theme="dark"]) .capture-page .candidate-date {
+          color: #f8fafc;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-candidate-card {
+          background: #111827;
+          border-color: rgba(148, 163, 184, 0.24);
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-candidate-card.selected {
+          border-color: #7c75f8;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-quote,
+        :global(html[data-theme="dark"]) .capture-page .deadline-reminder-note,
+        :global(html[data-theme="dark"]) .capture-page .deadline-meta-grid,
+        :global(html[data-theme="dark"]) .capture-page .candidate-quote {
+          color: #94a3b8;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-confidence-chip {
+          background: rgba(34, 197, 94, 0.16);
+          color: #4ade80;
+        }
+
+        :global(html[data-theme="dark"]) .capture-page .deadline-type-chip,
+        :global(html[data-theme="dark"]) .capture-page .deadline-tz-tag,
+        :global(html[data-theme="dark"]) .capture-page .candidate-action {
+          color: #c4bfff;
         }
 
         .tags-field {

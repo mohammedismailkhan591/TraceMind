@@ -76,7 +76,7 @@
   background: linear-gradient(135deg, #6b60e8 0%, #5a54c8 100%);
 }
 :global(html[data-theme="dark"]) .mobileBrandMark {
-  background: linear-gradient(145deg, var(--tm-brand) 0%, var(--tm-brand-hover) 52%, var(--tm-brand-hover) 100%);
+  background: transparent;
   color: #fff;
   box-shadow: 0 8px 20px rgba(124, 117, 248, 0.24);
 }
@@ -159,7 +159,20 @@
 }
 .brandMark,
 .mobileBrandMark,
-.mobileHomeBrandMark { overflow: hidden; }
+.mobileHomeBrandMark { overflow: hidden; transition: transform 0.18s ease; }
+
+.brand:hover .brandMark,
+.mobileBrand:hover .mobileBrandMark,
+.mobileHomeBrand:hover .mobileHomeBrandMark { transform: scale(1.06); }
+
+@media (prefers-reduced-motion: reduce) {
+  .brandMark,
+  .mobileBrandMark,
+  .mobileHomeBrandMark { transition: none; }
+  .brand:hover .brandMark,
+  .mobileBrand:hover .mobileBrandMark,
+  .mobileHomeBrand:hover .mobileHomeBrandMark { transform: none; }
+}
 
 .brandText {
   display: flex;
@@ -375,7 +388,7 @@
   width: 35px;
   height: 35px;
   border-radius: 11px;
-  background: linear-gradient(145deg, var(--brand) 0%, var(--brand-strong) 52%, var(--brand-strong) 100%);
+  background: transparent;
   color: #fff;
   font-size: 18px;
   font-weight: 800;

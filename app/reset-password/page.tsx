@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "../../lib/supabase";
+import BrandEmblem from "../../components/BrandEmblem";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -361,7 +362,7 @@ if (code) {
           place-items: center;
           border-radius: 14px;
           color: white;
-          background: linear-gradient(145deg, #8b5cf6, #6d28d9);
+          background: transparent;
           box-shadow: 0 8px 20px rgba(109, 40, 217, 0.25);
         }
 
@@ -692,7 +693,7 @@ if (code) {
         }
 
         html[data-theme="dark"] .brand-mark {
-          background: linear-gradient(145deg, #7c75f8, #6b60e8);
+          background: transparent;
           box-shadow: 0 8px 20px rgba(124, 117, 248, 0.25);
         }
 
@@ -781,16 +782,7 @@ if (code) {
       <div className="layout">
        <Link href="/" className="brand" aria-label="TraceMind home">
   <span className="brand-mark">
-    <span
-      style={{
-        fontSize: "25px",
-        fontWeight: 800,
-        lineHeight: 1,
-        color: "#ffffff",
-      }}
-    >
-      T
-    </span>
+    <BrandEmblem />
   </span>
 
   <span className="brand-name">

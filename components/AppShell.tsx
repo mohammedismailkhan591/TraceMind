@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import styles from "./AppShell.module.css";
+import BrandEmblem from "./BrandEmblem";
 import { createClient, isSupabaseConfigured } from "../lib/supabase";
 import {
   type NotificationItem,
@@ -789,7 +790,7 @@ export default function AppShell({ children }: AppShellProps) {
     <div className={styles.shell}>
       <aside className={styles.sidebar} aria-label="Main navigation">
         <Link href="/" className={styles.brand} aria-label="TraceMind home" data-logo-root="true">
-          <div className={styles.brandMark} data-logo-part="mark"><img src="/tracemind-ai-head.webp" alt="" width={720} height={474} fetchPriority="high" /></div>
+          <div className={styles.brandMark} data-logo-part="mark"><BrandEmblem /></div>
           <div className={styles.brandText}>
             <strong data-logo-part="wordmark"><span className={styles.brandTrace}>Trace</span><span className={styles.brandMind}>Mind</span></strong>
             <span>Your memory workspace</span>
@@ -876,7 +877,7 @@ export default function AppShell({ children }: AppShellProps) {
         {pathname === "/" ? (
           <div className={styles.mobileHomeHeader}>
             <Link href="/" className={styles.mobileHomeBrand} aria-label="TraceMind home" data-logo-root="true">
-              <span className={styles.mobileHomeBrandMark} data-logo-part="mark" aria-hidden="true"><img src="/tracemind-ai-head.webp" alt="" width={720} height={474} fetchPriority="high" /></span>
+              <span className={styles.mobileHomeBrandMark} data-logo-part="mark" aria-hidden="true"><BrandEmblem /></span>
               <span className={styles.mobileHomeBrandName} data-logo-part="wordmark"><span>Trace</span><span>Mind</span></span>
             </Link>
             <div className={styles.mobileHeaderActions}>
@@ -904,7 +905,7 @@ export default function AppShell({ children }: AppShellProps) {
         ) : (
           <>
             <Link href="/" className={styles.mobileBrand} aria-label="TraceMind home" data-logo-root="true">
-              <span className={styles.mobileBrandMark} data-logo-part="mark"><img src="/tracemind-ai-head.webp" alt="" width={720} height={474} fetchPriority="high" /></span>
+              <span className={styles.mobileBrandMark} data-logo-part="mark"><BrandEmblem /></span>
               <span className={styles.mobileBrandText}>
                 <span className={styles.mobileBrandName} data-logo-part="wordmark"><span className={styles.brandTrace}>Trace</span><span className={styles.brandMind}>Mind</span></span>
                 <span>Your memory, found.</span>

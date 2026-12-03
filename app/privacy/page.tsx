@@ -1,8 +1,8 @@
 export default function PrivacyPage() {
   return (
-    <main className="min-h-screen bg-[#09090f] text-gray-200 px-6 py-16">
+    <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)] px-6 py-16">
       <div className="max-w-3xl mx-auto">
-        <a href="/" className="text-purple-400 font-bold text-xl">
+        <a href="/" className="text-[var(--brand)] font-bold text-xl">
           TraceMind
         </a>
 
@@ -10,13 +10,13 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
 
-        <p className="text-gray-400 mb-10">
+        <p className="text-[var(--muted-foreground)] mb-10">
           Last updated: October 31, 2026
         </p>
 
-        <div className="space-y-8 leading-7 text-gray-300">
+        <div className="space-y-8 leading-7 text-[var(--muted-foreground)]">
           <section>
-            <h2 className="text-xl font-semibold text-white mb-3">
+            <h2 className="text-xl font-semibold text-[var(--foreground)] mb-3">
               1. Introduction
             </h2>
             <p>
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white mb-3">
+            <h2 className="text-xl font-semibold text-[var(--foreground)] mb-3">
               2. Information We Collect
             </h2>
             <p>We may collect the following information:</p>
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white mb-3">
+            <h2 className="text-xl font-semibold text-[var(--foreground)] mb-3">
               3. How We Use Your Information
             </h2>
             <p>
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white mb-3">
+            <h2 className="text-xl font-semibold text-[var(--foreground)] mb-3">
               4. Third-Party Services
             </h2>
             <p>
@@ -68,7 +68,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white mb-3">
+            <h2 className="text-xl font-semibold text-[var(--foreground)] mb-3">
               5. Data Security
             </h2>
             <p>
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white mb-3">
+            <h2 className="text-xl font-semibold text-[var(--foreground)] mb-3">
               6. Data Retention and Deletion
             </h2>
             <p>
@@ -92,7 +92,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white mb-3">
+            <h2 className="text-xl font-semibold text-[var(--foreground)] mb-3">
               7. Your Privacy Rights
             </h2>
             <p>
@@ -103,7 +103,7 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-white mb-3">
+            <h2 className="text-xl font-semibold text-[var(--foreground)] mb-3">
               8. Contact Us
             </h2>
             <p>
@@ -113,7 +113,7 @@ export default function PrivacyPage() {
           </section>
         </div>
 
-        <div className="border-t border-gray-800 mt-16 pt-6 text-sm text-gray-500">
+        <div className="border-[var(--border)] mt-16 pt-6 text-sm text-[var(--muted-foreground)]">
           © 2026 TraceMind. All rights reserved.
         </div>
       </div>

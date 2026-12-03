@@ -634,7 +634,18 @@ export default function SearchPage() {
             BlinkMacSystemFont,
             "Segoe UI",
             sans-serif;
+
           padding: 44px 24px 28px;
+        }
+
+        html[data-theme="dark"] .trace-search-page {
+          --search-bg: #0b1120;
+          --search-surface: #151f32;
+          --search-text: #f1f5f9;
+          --search-muted: #94a3b8;
+          --search-border: rgba(255,255,255,.12);
+          --search-accent: #7c75f8;
+          --search-accent-light: rgba(124,117,248,.14);
         }
 
         .trace-search-page *,
@@ -1388,7 +1399,7 @@ export default function SearchPage() {
 
         /* ACCESSIBILITY */
 
-        @media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
           .trace-search-page *,
           .trace-search-page *::before,
           .trace-search-page *::after {
@@ -1396,6 +1407,41 @@ export default function SearchPage() {
             transition-duration: 0.01ms !important;
           }
         }
+
+        html[data-theme="dark"] .trace-search-page .brand-icon {
+          background: linear-gradient(145deg,#7c75f8 0%,#6b60e8 100%);
+          box-shadow: 0 4px 12px rgba(124,117,248,.35);
+        }
+        html[data-theme="dark"] .trace-search-page .brand-trace { color:#cbd5e1; }
+        html[data-theme="dark"] .trace-search-page .brand-mind { color:#c4b5fd; }
+        html[data-theme="dark"] .trace-search-page .back-link { color:#cbd5e1 !important; border-color:rgba(255,255,255,.12); background:#151f32; }
+        html[data-theme="dark"] .trace-search-page .back-link:hover { border-color:#7c75f8; color:#7c75f8 !important; }
+        html[data-theme="dark"] .trace-search-page .hint-dot,
+        html[data-theme="dark"] .trace-search-page .status-dot { background:#4ade80; }
+        html[data-theme="dark"] .trace-search-page .refresh-button { background:#151f32; color:#94a3b8; border-color:rgba(255,255,255,.12); }
+        html[data-theme="dark"] .trace-search-page .category-chip { background:#151f32; color:#94a3b8; border-color:rgba(255,255,255,.12); }
+        html[data-theme="dark"] .trace-search-page .category-chip:hover { border-color:#7c75f8; color:#7c75f8; }
+        html[data-theme="dark"] .trace-search-page .category-chip.active { box-shadow:0 4px 12px rgba(124,117,248,.35); }
+        html[data-theme="dark"] .trace-search-page .memory-card { box-shadow:0 4px 18px rgba(0,0,0,.2); }
+        html[data-theme="dark"] .trace-search-page .memory-card:hover { border-color:#7c75f8; box-shadow:0 12px 30px rgba(0,0,0,.3); }
+        html[data-theme="dark"] .trace-search-page .memory-type { color:#94a3b8; }
+        html[data-theme="dark"] .trace-search-page .memory-type span { background:#1e293b; color:#7c75f8; }
+        html[data-theme="dark"] .trace-search-page .favorite-indicator { color:#fbbf24; }
+        html[data-theme="dark"] .trace-search-page .memory-title { color:#f1f5f9; }
+        html[data-theme="dark"] .trace-search-page .memory-description { color:#94a3b8; }
+        html[data-theme="dark"] .trace-search-page .memory-card-footer { border-color:rgba(255,255,255,.08); }
+        html[data-theme="dark"] .trace-search-page .memory-category { background:rgba(124,117,248,.15); color:#c4b5fd; }
+        html[data-theme="dark"] .trace-search-page .memory-date { color:#94a3b8; }
+        html[data-theme="dark"] .trace-search-page .source-indicator { color:#94a3b8; }
+        html[data-theme="dark"] .trace-search-page .state-card { border-color:rgba(255,255,255,.12); background:rgba(21,31,50,.75); }
+        html[data-theme="dark"] .trace-search-page .state-card h3 { color:#f1f5f9; }
+        html[data-theme="dark"] .trace-search-page .error-card .state-icon { background:rgba(239,68,68,.12); color:#f87171; }
+        html[data-theme="dark"] .trace-search-page .primary-button:hover { box-shadow:0 6px 18px rgba(124,117,248,.35); }
+        html[data-theme="dark"] .trace-search-page .secondary-link { color:#cbd5e1 !important; }
+        html[data-theme="dark"] .trace-search-page .secondary-button { background:#151f32; color:#94a3b8; border-color:rgba(255,255,255,.12); }
+        html[data-theme="dark"] .trace-search-page .loading-spinner { border-color:#1e293b; }
+        html[data-theme="dark"] .trace-search-page .search-footer { border-color:rgba(255,255,255,.08); color:#94a3b8; }
+        html[data-theme="dark"] .trace-search-page .footer-status { color:#94a3b8; }
       `}</style>
     </main>
   );

@@ -754,6 +754,102 @@ function VerifyEmailContent() {
             transition: none !important;
           }
         }
+
+        html[data-theme="dark"] .verify-visual::after {
+          background: radial-gradient(
+            circle,
+            rgba(124, 117, 248, 0.1),
+            transparent 70%
+          );
+        }
+
+        html[data-theme="dark"] .verify-visual-icon {
+          color: #a78bfa;
+          background: rgba(124, 117, 248, 0.06);
+          border: 1px solid rgba(124, 117, 248, 0.14);
+          box-shadow: 0 15px 40px rgba(124, 117, 248, 0.08);
+        }
+
+        html[data-theme="dark"] .verify-eyebrow { color: #a78bfa; }
+
+        html[data-theme="dark"] .verify-highlight { color: #a78bfa; }
+
+        html[data-theme="dark"] .verify-point-icon {
+          color: #a78bfa;
+          background: rgba(124, 117, 248, 0.06);
+        }
+
+        html[data-theme="dark"] .verify-visual-footer { color: #94a3b8; }
+
+        html[data-theme="dark"] .verify-status-success {
+          color: #a78bfa;
+          background: linear-gradient(
+            135deg,
+            rgba(124, 117, 248, 0.12),
+            rgba(107, 96, 232, 0.05)
+          );
+          border: 1px solid rgba(124, 117, 248, 0.16);
+          box-shadow: 0 10px 35px rgba(124, 117, 248, 0.06);
+        }
+
+        html[data-theme="dark"] .verify-status-error {
+          color: #f87171;
+          background: rgba(239, 68, 68, 0.06);
+          border: 1px solid rgba(239, 68, 68, 0.14);
+        }
+
+        html[data-theme="dark"] .verify-status-label {
+          border: 1px solid rgba(124, 117, 248, 0.12);
+          background: rgba(124, 117, 248, 0.04);
+          color: #a78bfa;
+        }
+
+        html[data-theme="dark"] .verify-label-error {
+          color: #f87171;
+          border-color: rgba(239, 68, 68, 0.14);
+          background: rgba(239, 68, 68, 0.04);
+        }
+
+        html[data-theme="dark"] .verify-heading span { color: #a78bfa; }
+
+        html[data-theme="dark"] .verify-instructions {
+          border: 1px solid rgba(124, 117, 248, 0.1);
+          background: linear-gradient(
+            135deg,
+            rgba(124, 117, 248, 0.04),
+            rgba(21, 31, 50, 0.7)
+          );
+        }
+
+        html[data-theme="dark"] .verify-instructions-icon {
+          border: 1px solid rgba(124, 117, 248, 0.1);
+          background: rgba(124, 117, 248, 0.05);
+          color: #a78bfa;
+        }
+
+        html[data-theme="dark"] .verify-spam-note { color: #94a3b8; }
+
+        html[data-theme="dark"] .verify-primary-btn:hover {
+          box-shadow: 0 12px 28px rgba(124, 117, 248, 0.15);
+        }
+
+        html[data-theme="dark"] .verify-signup-link { color: #94a3b8; }
+
+        html[data-theme="dark"] .verify-signup-link a { color: #a78bfa; }
+
+        html[data-theme="dark"] .verify-security { color: #94a3b8; }
+
+        html[data-theme="dark"] .verify-security svg { color: #a78bfa; }
+
+        html[data-theme="dark"] .verify-bottom-brand {
+          border-top: 1px solid rgba(255, 255, 255, 0.08);
+          color: #94a3b8;
+        }
+
+        html[data-theme="dark"] .verify-security-dot {
+          background: #22c55e;
+          box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.09);
+        }
       `}</style>
     </main>
   );

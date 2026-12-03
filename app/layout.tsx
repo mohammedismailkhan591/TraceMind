@@ -25,7 +25,7 @@ export default function RootLayout({
         <link rel="preload" href="/tracemind-ai-head.webp" as="image" type="image/webp" fetchPriority="high" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var p=location.pathname;var u=['/login','/signup','/forgot-password','/reset-password','/verify-email','/confirm','/auth'];var utility=u.some(function(x){return p===x||p.indexOf(x+'/')===0});if(utility){document.documentElement.dataset.tmSplashSkip='true';}})();`,
+            __html: `(function(){var p=location.pathname;var u=['/login','/signup','/forgot-password','/reset-password','/verify-email','/confirm','/auth'];var utility=u.some(function(x){return p===x||p.indexOf(x+'/')===0});var seen=false;try{seen=sessionStorage.getItem('tracemind-startup-seen')==='1';}catch(e){}if(utility||seen){document.documentElement.dataset.tmSplashSkip='true';delete document.documentElement.dataset.tmSplash;}})();`,
           }}
         />
         <script

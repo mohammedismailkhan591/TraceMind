@@ -674,6 +674,105 @@ if (code) {
             transition-duration: 0.01ms !important;
           }
         }
+
+        html[data-theme="dark"] .reset-page {
+          background:
+            radial-gradient(
+              ellipse at 12% 15%,
+              rgba(124, 117, 248, 0.12),
+              transparent 36%
+            ),
+            radial-gradient(
+              ellipse at 88% 82%,
+              rgba(91, 92, 230, 0.12),
+              transparent 34%
+            ),
+            #0b1120;
+          color: #f1f5f9;
+        }
+
+        html[data-theme="dark"] .brand-mark {
+          background: linear-gradient(145deg, #7c75f8, #6b60e8);
+          box-shadow: 0 8px 20px rgba(124, 117, 248, 0.25);
+        }
+
+        html[data-theme="dark"] .brand-name span { color: #a78bfa; }
+
+        html[data-theme="dark"] .card {
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          background: rgba(21, 31, 50, 0.88);
+          box-shadow:
+            0 28px 80px rgba(0, 0, 0, 0.25),
+            0 5px 18px rgba(0, 0, 0, 0.12);
+        }
+
+        html[data-theme="dark"] .icon-wrap {
+          border: 1px solid rgba(124, 117, 248, 0.2);
+          background: linear-gradient(145deg, rgba(124, 117, 248, 0.12), rgba(107, 96, 232, 0.06));
+          color: #a78bfa;
+        }
+
+        html[data-theme="dark"] .eyebrow { color: #a78bfa; }
+
+        html[data-theme="dark"] h1 { color: #f1f5f9; }
+
+        html[data-theme="dark"] .description { color: #94a3b8; }
+
+        html[data-theme="dark"] label { color: #cbd5e1; }
+
+        html[data-theme="dark"] input {
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          background: rgba(21, 31, 50, 0.92);
+          color: #f1f5f9;
+        }
+
+        html[data-theme="dark"] input::placeholder { color: #94a3b8; }
+
+        html[data-theme="dark"] input:focus {
+          border-color: rgba(124, 117, 248, 0.6);
+          background: #151f32;
+          box-shadow: 0 0 0 4px rgba(124, 117, 248, 0.12);
+        }
+
+        html[data-theme="dark"] .toggle { color: #94a3b8; }
+
+        html[data-theme="dark"] .strength-bar { background: rgba(255, 255, 255, 0.08); }
+
+        html[data-theme="dark"] .strength-text { color: #94a3b8; }
+
+        html[data-theme="dark"] .primary {
+          background: linear-gradient(105deg, #7c75f8, #6b60e8);
+          box-shadow: 0 10px 22px rgba(124, 117, 248, 0.2);
+        }
+
+        html[data-theme="dark"] .primary:hover:not(:disabled) {
+          box-shadow: 0 14px 27px rgba(124, 117, 248, 0.27);
+        }
+
+        html[data-theme="dark"] .message.error {
+          border-color: rgba(239, 68, 68, 0.25);
+          background: rgba(239, 68, 68, 0.08);
+          color: #f87171;
+        }
+
+        html[data-theme="dark"] .message.success {
+          border-color: rgba(34, 197, 94, 0.25);
+          background: rgba(34, 197, 94, 0.08);
+          color: #4ade80;
+        }
+
+        html[data-theme="dark"] .footer { color: #94a3b8; }
+
+        html[data-theme="dark"] .footer a { color: #a78bfa; }
+
+        html[data-theme="dark"] .security-note { color: #94a3b8; }
+
+        html[data-theme="dark"] .secondary {
+          border: 1px solid rgba(124, 117, 248, 0.2);
+          color: #a78bfa;
+        }
+
+        html[data-theme="dark"] .secondary:hover { background: rgba(124, 117, 248, 0.1); }
       `}</style>
 
       <div className="orb orb-one" />

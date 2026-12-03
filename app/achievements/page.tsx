@@ -493,6 +493,17 @@ export default function AchievementsPage() {
             align-items: center;
           }
         }
+        html[data-theme="dark"] {
+          .page header > div > span,
+          .modal header span,
+          .summary > div > span,
+          .date,
+          .category { color: #7c75f8; }
+          .primary { background: #7c75f8; }
+          .dot { background: #7c75f8; }
+          .card a { color: #7c75f8; }
+          .empty a.emptyLink { color: #7c75f8; }
+        }
       `}</style>
     </main>
   );

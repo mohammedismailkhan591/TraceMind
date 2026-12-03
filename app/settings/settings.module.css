@@ -569,6 +569,16 @@
   border-color: rgba(148, 163, 184, 0.42);
 }
 
+:global(html[data-theme="dark"]) .tonePurpleSurface:hover,
+:global(html[data-theme="dark"]) .toneBlueSurface:hover,
+:global(html[data-theme="dark"]) .toneOrangeSurface:hover,
+:global(html[data-theme="dark"]) .tonePinkSurface:hover,
+:global(html[data-theme="dark"]) .toneIndigoSurface:hover,
+:global(html[data-theme="dark"]) .toneTealSurface:hover,
+:global(html[data-theme="dark"]) .toneRedSurface:hover {
+  border-color: rgba(255,255,255,.18);
+}
+
 .toneIndigoSurfaceActive {
   border-color: var(--tm-brand);
   background: var(--tm-card);
@@ -738,6 +748,16 @@
   transform: translateY(-1px);
 }
 
+:global(html[data-theme="dark"]) .dangerButton {
+  border: 1px solid #ef4444;
+  background: #ef4444;
+  color: #fff;
+}
+
+:global(html[data-theme="dark"]) .dangerButton:hover:not(:disabled) {
+  background: #dc2626;
+}
+
 .primaryButton:disabled,
 .cardActionBtn:disabled,
 .uploadPhotoButton:disabled,
@@ -837,7 +857,7 @@
 }
 
 .dialogCloseButton:hover {
-  background: var(--tm-card-soft-hover);
+  background: var(--tm-brand-soft);
   color: var(--tm-text-strong);
 }
 
@@ -919,6 +939,10 @@
   margin: 0 0 16px;
   font-size: 12px;
   color: #dc2626;
+}
+
+:global(html[data-theme="dark"]) .dialogError {
+  color: #fca5a5;
 }
 
 .dialogFooter {
@@ -1020,6 +1044,11 @@
 
 .toggleSwitchOn .toggleThumb {
   left: 22px;
+}
+
+:global(html[data-theme="dark"]) .toggleThumb {
+  background: #151f32;
+  box-shadow: 0 1px 4px rgba(0,0,0,.3);
 }
 
 /* Responsive */

@@ -285,6 +285,15 @@ export default function AnalyticsPage() {
         .digest { margin-top: 12px; padding: 22px; border: 1px solid rgba(91,92,230,.18); border-radius: 16px; background: linear-gradient(135deg,var(--surface-soft),var(--card)); }
         .digest h2 { margin-top: 6px; }
         .digest p { margin-top: 6px; color: var(--muted); }
+        html[data-theme="dark"] {
+          .eyebrow, .panel-heading span, .digest > span { color: #7c75f8; }
+          .error-state { border-color: rgba(239,68,68,.25); background: rgba(239,68,68,.12); color: #f87171; }
+          .empty-state > span { background: linear-gradient(135deg,#7c75f8,#6b60e8); }
+          .empty-state a { background: #7c75f8; }
+          .bar-fill { background: linear-gradient(180deg,#7c75f8,#6b60e8); }
+          .distribution-list i { background: #7c75f8; }
+          .digest { border-color: rgba(124,117,248,.25); }
+        }
         @media (max-width: 900px) { .stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .chart-grid { grid-template-columns: 1fr; } }
         @media (max-width: 760px) { .analysis-page { padding: 28px 16px 100px; } .page-header { align-items: center; } }
         @media (max-width: 420px) { .stats-grid { grid-template-columns: 1fr 1fr; } }

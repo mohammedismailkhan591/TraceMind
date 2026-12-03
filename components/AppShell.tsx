@@ -796,6 +796,18 @@ export default function AppShell({ children }: AppShellProps) {
           </div>
         </Link>
 
+        <div className={styles.sidebarVisual} aria-hidden="true">
+          <span className={styles.neuralGlow} />
+          <span className={styles.neuralRing} />
+          <span className={styles.neuralRingInner} />
+          <span className={styles.neuralCore} />
+          <span className={`${styles.neuralNode} ${styles.nodeA}`} />
+          <span className={`${styles.neuralNode} ${styles.nodeB}`} />
+          <span className={`${styles.neuralNode} ${styles.nodeC}`} />
+          <span className={`${styles.neuralNode} ${styles.nodeD}`} />
+          <span className={`${styles.neuralNode} ${styles.nodeE}`} />
+        </div>
+
         <nav className={styles.nav}>
           {navigationGroups.map((group) => (
             <div key={group.label}>

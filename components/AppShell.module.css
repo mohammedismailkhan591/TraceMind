@@ -1,5 +1,5 @@
-:global(html[data-theme="dark"]) .shell { background: #0B1020; color: #F8FAFC; }
-:global(html[data-theme="dark"]) .sidebar { background: #111827; border-right-color: rgba(148,163,184,.18); }
+:global(html[data-theme="dark"]) .shell { background: #0B1120; color: #F8FAFC; }
+:global(html[data-theme="dark"]) .sidebar { background: #111827; border-right-color: rgba(255,255,255,.1); }
 :global(html[data-theme="dark"]) .brandText strong,
 :global(html[data-theme="dark"]) .mobileBrandText,
 :global(html[data-theme="dark"]) .brandTrace,
@@ -9,20 +9,20 @@
 :global(html[data-theme="dark"]) .navLabel { color: #A1AEC2; }
 :global(html[data-theme="dark"]) .navItem { color: #A1AEC2; }
 :global(html[data-theme="dark"]) .navItem:hover { background: rgba(124,117,248,.08); color: #F8FAFC; }
-:global(html[data-theme="dark"]) .navItem.active { background: rgba(124,117,248,.14); border-color: rgba(124,117,248,.28); color: #958FFF; }
-:global(html[data-theme="dark"]) .sidebarBottom { border-top-color: rgba(148,163,184,.18); }
+:global(html[data-theme="dark"]) .navItem.active { background: rgba(124,117,248,.14); border-color: rgba(124,117,248,.28); color: #7C75F8; }
+:global(html[data-theme="dark"]) .sidebarBottom { border-top-color: rgba(255,255,255,.1); }
 :global(html[data-theme="dark"]) .profileLink:hover { background: rgba(124,117,248,.08); }
-:global(html[data-theme="dark"]) .profileIcon { background: rgba(124,117,248,.14); color: #958FFF; }
-:global(html[data-theme="dark"]) .loginButton { background: #151F32; border-color: rgba(148,163,184,.22); color: #F8FAFC; }
+:global(html[data-theme="dark"]) .profileIcon { background: rgba(124,117,248,.14); color: #7C75F8; }
+:global(html[data-theme="dark"]) .loginButton { background: #151F32; border-color: rgba(255,255,255,.1); color: #F8FAFC; }
 :global(html[data-theme="dark"]) .mobileHeader,
 :global(html[data-theme="dark"]) .mobileNav,
-:global(html[data-theme="dark"]) .mobileMoreMenu { background: rgba(17,24,39,.96); border-color: rgba(148,163,184,.18); }
+:global(html[data-theme="dark"]) .mobileMoreMenu { background: rgba(17,24,39,.96); border-color: rgba(255,255,255,.1); }
 :global(html[data-theme="dark"]) .mobileMoreGroup h2 { color: #94A3B8; }
 :global(html[data-theme="dark"]) .mobileMoreMenu a { color: #CBD5E1; }
 :global(html[data-theme="dark"]) .mobileMoreMenu a:hover,
 :global(html[data-theme="dark"]) .mobileMoreMenu a:focus-visible,
 :global(html[data-theme="dark"]) .mobileMoreMenu .mobileMoreActive { background: rgba(124,117,248,.16); color: #C4BFFF; }
-:global(html[data-theme="dark"]) .mobileProfileLink { background: #151F32; border-color: rgba(148,163,184,.20); }
+:global(html[data-theme="dark"]) .mobileProfileLink { background: #151F32; border-color: rgba(255,255,255,.1); }
 :global(html[data-theme="dark"]) .mobileProfileCopy strong { color: #F8FAFC; }
 :global(html[data-theme="dark"]) .mobileProfileCopy small { color: #A1AEC2; }
 :global(html[data-theme="dark"]) .mobileProfileIcon { background: rgba(124,117,248,.18); color: #C4BFFF; }
@@ -30,21 +30,21 @@
 :global(html[data-theme="dark"]) .mobileHomeProfileCopy small { color: #A1AEC2; }
 :global(html[data-theme="dark"]) .mobileHomeProfileCopy strong { color: #F8FAFC; }
 :global(html[data-theme="dark"]) .mobileHomeBrandName { color: #F8FAFC; }
-:global(html[data-theme="dark"]) .mobileHomeBrandName span:last-child { color: #958FFF; }
+:global(html[data-theme="dark"]) .mobileHomeBrandName span:last-child { color: #7C75F8; }
 :global(html[data-theme="dark"]) .mobileAssistantShortcut,
-:global(html[data-theme="dark"]) .desktopAssistantShortcut { background: #242044; border-color: rgba(149,143,255,.28); color: #C4BFFF; }
+:global(html[data-theme="dark"]) .desktopAssistantShortcut { background: #242044; border-color: rgba(124,117,248,.28); color: #C4BFFF; }
 :global(html[data-theme="dark"]) .mobileSignOut { background: rgba(239,68,68,.12); border-color: rgba(248,113,113,.22); color: #FCA5A5; }
 :global(html[data-theme="dark"]) .mobileNavItem { color: #A1AEC2; }
-:global(html[data-theme="dark"]) .mobileNavActive { color: #958FFF; }
-:global(html[data-theme="dark"]) .notificationBell { background: #151F32; border-color: rgba(148,163,184,.22); color: #A1AEC2; }
+:global(html[data-theme="dark"]) .mobileNavActive { color: #7C75F8; }
+:global(html[data-theme="dark"]) .notificationBell { background: #151F32; border-color: rgba(255,255,255,.1); color: #A1AEC2; }
 :global(html[data-theme="dark"]) .notificationBell:hover,
-:global(html[data-theme="dark"]) .notificationBellActive { background: #151F32; border-color: rgba(124,117,248,.42); color: #958FFF; }
+:global(html[data-theme="dark"]) .notificationBellActive { background: #151F32; border-color: rgba(124,117,248,.42); color: #7C75F8; }
 :global(html[data-theme="dark"]) .notificationBadge { border-color: #151F32; }
-:global(html[data-theme="dark"]) .notificationPanel { background: #151F32; border-color: rgba(148,163,184,.20); box-shadow: 0 24px 65px rgba(0,0,0,.38); }
+:global(html[data-theme="dark"]) .notificationPanel { background: #151F32; border-color: rgba(255,255,255,.1); box-shadow: 0 24px 65px rgba(0,0,0,.38); }
 :global(html[data-theme="dark"]) .notificationHeader,
 :global(html[data-theme="dark"]) .notificationToolbar,
 :global(html[data-theme="dark"]) .notificationItem,
-:global(html[data-theme="dark"]) .notificationFooter { border-color: rgba(148,163,184,.14); }
+:global(html[data-theme="dark"]) .notificationFooter { border-color: rgba(255,255,255,.08); }
 :global(html[data-theme="dark"]) .notificationHeader h2,
 :global(html[data-theme="dark"]) .notificationItemTitle { color: #F8FAFC; }
 :global(html[data-theme="dark"]) .notificationHeader p,
@@ -60,8 +60,51 @@
 :global(html[data-theme="dark"]) .notificationUnread:hover { background: #111827; }
 :global(html[data-theme="dark"]) .notificationToolbar button,
 :global(html[data-theme="dark"]) .notificationFooter button,
-:global(html[data-theme="dark"]) .notificationAction { color: #958FFF; }
+:global(html[data-theme="dark"]) .notificationAction { color: #7C75F8; }
 :global(html[data-theme="dark"]) .notificationEmpty { color: #A1AEC2; }
+:global(html[data-theme="dark"]) .navItem.active svg { stroke: #7C75F8; }
+:global(html[data-theme="dark"]) .profileIcon {
+  background: linear-gradient(135deg, rgba(124,117,248,0.14), rgba(124,117,248,0.08));
+  color: #7C75F8;
+}
+:global(html[data-theme="dark"]) .signupButton {
+  background: linear-gradient(135deg, #7c75f8 0%, #6b60e8 100%);
+  color: #fff;
+  box-shadow: 0 12px 24px rgba(124, 117, 248, 0.2);
+}
+:global(html[data-theme="dark"]) .signupButton:hover {
+  background: linear-gradient(135deg, #6b60e8 0%, #5a54c8 100%);
+}
+:global(html[data-theme="dark"]) .mobileBrandMark {
+  background: linear-gradient(145deg, var(--tm-brand) 0%, var(--tm-brand-hover) 52%, var(--tm-brand-hover) 100%);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(124, 117, 248, 0.24);
+}
+:global(html[data-theme="dark"]) .mobileBrandText { color: #F8FAFC; }
+:global(html[data-theme="dark"]) .mobileQuickCapture {
+  background: linear-gradient(135deg, #7c75f8 0%, #6b60e8 100%);
+  color: #fff;
+  box-shadow: 0 12px 22px rgba(124, 117, 248, 0.22);
+}
+:global(html[data-theme="dark"]) .mobileCaptureItem { color: #7C75F8; }
+:global(html[data-theme="dark"]) .mobileCaptureIcon {
+  background: linear-gradient(135deg, #7c75f8 0%, #6b60e8 100%);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(124, 117, 248, 0.22);
+}
+:global(html[data-theme="dark"]) .mobileAuthLinks a { border: 1px solid rgba(255,255,255,.12); }
+:global(html[data-theme="dark"]) .mobileSignOut:hover { background: rgba(239,68,68,.18); }
+:global(html[data-theme="dark"]) .mobileNavActive:not(.mobileCaptureItem) { background: rgba(124,117,248,.10); }
+:global(html[data-theme="dark"]) .desktopAssistantFloating {
+  background: linear-gradient(145deg,#7c75f8,#6b60e8);
+  color: white;
+  box-shadow: 0 12px 30px rgba(124,117,248,.32), 0 2px 6px rgba(18,16,60,.14);
+}
+:global(html[data-theme="dark"]) .desktopAssistantFloating:hover {
+  box-shadow: 0 16px 34px rgba(124,117,248,.4);
+}
+:global(html[data-theme="dark"]) .brandMind { color: #8B5CF6; }
+:global(html[data-theme="dark"]) .mobileBrandName { color: #F8FAFC; }
 
 .shell {
   display: flex;
@@ -1284,3 +1327,84 @@
 .notificationTypeIcon,
 .notificationEmptyIcon { background: var(--tm-brand-soft); color: var(--tm-brand); }
 .notificationBadge { border-color: var(--tm-card); }
+
+/* =========================================
+   Sidebar AI neural brand visual
+   ========================================= */
+.sidebarVisual {
+  position: relative;
+  height: 88px;
+  margin: 2px 8px 16px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(124, 117, 248, 0.18);
+  background:
+    radial-gradient(circle at 50% 46%, rgba(124, 117, 248, 0.16), transparent 60%),
+    linear-gradient(160deg, rgba(91, 92, 230, 0.06), rgba(32, 184, 255, 0.05));
+}
+.neuralGlow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120px;
+  height: 120px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(124, 117, 248, 0.4), transparent 68%);
+  filter: blur(10px);
+  animation: tmNeuralPulse 5s ease-in-out infinite;
+}
+.neuralRing,
+.neuralRingInner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.neuralRing {
+  width: 62px;
+  height: 62px;
+  border: 1px dashed rgba(124, 117, 248, 0.45);
+  animation: tmNeuralSpin 26s linear infinite;
+}
+.neuralRingInner {
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(32, 184, 255, 0.35);
+}
+.neuralCore {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #7c75f8, #20b8ff);
+  box-shadow: 0 0 0 5px rgba(124, 117, 248, 0.14), 0 0 18px rgba(124, 117, 248, 0.55);
+  animation: tmNeuralPulse 3.4s ease-in-out infinite;
+}
+.neuralNode {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #20b8ff;
+  box-shadow: 0 0 0 3px rgba(32, 184, 255, 0.18), 0 0 10px rgba(32, 184, 255, 0.5);
+  animation: tmNeuralPulse 4.2s ease-in-out infinite;
+}
+.nodeA { left: 22%; top: 30%; animation-delay: -0.4s; }
+.nodeB { right: 20%; top: 26%; background: #7c75f8; box-shadow: 0 0 0 3px rgba(124,117,248,0.18), 0 0 10px rgba(124,117,248,0.5); animation-delay: -1.1s; }
+.nodeC { left: 30%; bottom: 24%; background: #7c75f8; box-shadow: 0 0 0 3px rgba(124,117,248,0.18), 0 0 10px rgba(124,117,248,0.5); animation-delay: -2s; }
+.nodeD { right: 26%; bottom: 28%; animation-delay: -2.8s; }
+.nodeE { left: 50%; top: 16%; width: 5px; height: 5px; animation-delay: -1.6s; }
+@keyframes tmNeuralPulse {
+  0%, 100% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.92); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+}
+@keyframes tmNeuralSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .neuralGlow, .neuralCore, .neuralNode, .neuralRing { animation: none !important; }
+}

@@ -20,6 +20,7 @@ import {
   type ExtractedDeadline,
 } from "../../lib/ai-analysis";
 import { buildDeadlineReminderSchedule } from "../../lib/deadline-reminders.js";
+import styles from "./capture.module.css";
 
 type CaptureType = "image" | "pdf" | "link" | "text" | "voice";
 
@@ -1910,57 +1911,12 @@ export default function CapturePage() {
 
   if (!sessionChecked) {
     return (
-      <main className="capture-page">
-        <div className="capture-loading">
-          <div className="capture-spinner" />
+      <main className={styles.page}>
+        <div className={styles.loadingState}>
+          <div className={styles.loadingSpinner} />
           <h2>Preparing your workspace</h2>
           <p>Checking your TraceMind session…</p>
         </div>
-
-        <style jsx>{`
-          .capture-page {
-            min-height: 100vh;
-            padding: 60px 24px;
-            background: #f7f8fc;
-            color: #20213a;
-            font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-          }
-
-          .capture-loading {
-            display: flex;
-            min-height: 60vh;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-          }
-
-          .capture-spinner {
-            width: 34px;
-            height: 34px;
-            margin-bottom: 18px;
-            border: 3px solid #e4e1ff;
-            border-top-color: #6b5ce7;
-            border-radius: 50%;
-            animation: capture-spin 0.8s linear infinite;
-          }
-
-          h2 {
-            margin: 0;
-            font-size: 20px;
-          }
-
-          p {
-            color: #777e91;
-            font-size: 13px;
-          }
-
-          @keyframes capture-spin {
-            to {
-              transform: rotate(360deg);
-            }
-          }
-        `}</style>
       </main>
     );
   }
@@ -2978,2362 +2934,673 @@ if (!signedIn) {
             transition-duration: 0.01ms !important;
           }
         }
+
+        html[data-theme="dark"] .capture-auth-page {
+          --auth-ink: #f1f5f9;
+          --auth-muted: #94a3b8;
+          background: #0b1120;
+          color: var(--auth-ink);
+        }
+        html[data-theme="dark"] .capture-auth-page .auth-header { border-bottom-color: rgba(255,255,255,.1); }
+        html[data-theme="dark"] .capture-auth-page .auth-secure-badge { border-color: rgba(255,255,255,.12); background: rgba(21,31,50,.7); color: #94a3b8; }
+        html[data-theme="dark"] .capture-auth-page .auth-eyebrow { border-color: rgba(124,117,248,.28); background: rgba(124,117,248,.12); color: #c4b5fd; }
+        html[data-theme="dark"] .capture-auth-page .auth-description { color: #94a3b8; }
+        html[data-theme="dark"] .capture-auth-page .auth-no-setup { color: #94a3b8; }
+        html[data-theme="dark"] .capture-auth-page .auth-trust-row { border-top-color: rgba(255,255,255,.1); }
+        html[data-theme="dark"] .capture-auth-page .auth-trust-icon { border-color: rgba(124,117,248,.28); background: rgba(124,117,248,.14); color: #c4b5fd; }
+        html[data-theme="dark"] .capture-auth-page .auth-trust-row span { color: #94a3b8; }
+        html[data-theme="dark"] .capture-auth-page .auth-visual { border-color: rgba(255,255,255,.1); background: radial-gradient(ellipse at 50% 48%, rgba(124,117,248,.16), transparent 50%), rgba(21,31,50,.6); box-shadow: 0 25px 70px rgba(0,0,0,.35), inset 0 1px rgba(255,255,255,.06); }
+        html[data-theme="dark"] .capture-auth-page .auth-visual-label { color: #94a3b8; }
+        html[data-theme="dark"] .capture-auth-page .memory-float { border-color: rgba(255,255,255,.1); background: rgba(21,31,50,.85); }
+        html[data-theme="dark"] .capture-auth-page .memory-float-copy strong { color: #f1f5f9; }
+        html[data-theme="dark"] .capture-auth-page .memory-float-copy span { color: #94a3b8; }
+        html[data-theme="dark"] .capture-auth-page .note-icon { background: rgba(124,117,248,.16); color: #c4b5fd; }
+        html[data-theme="dark"] .capture-auth-page .image-icon { background: rgba(34,154,113,.16); color: #4ade80; }
+        html[data-theme="dark"] .capture-auth-page .pdf-icon { background: rgba(231,123,89,.16); color: #fca5a5; }
+        html[data-theme="dark"] .capture-auth-page .voice-icon { background: rgba(85,118,232,.18); color: #93c5fd; }
+        html[data-theme="dark"] .capture-auth-page .auth-visual-caption { color: #94a3b8; }
+        html[data-theme="dark"] .capture-auth-page .auth-features { border-color: rgba(255,255,255,.1); background: rgba(21,31,50,.7); }
+        html[data-theme="dark"] .capture-auth-page .auth-feature-icon { border-color: rgba(124,117,248,.28); background: rgba(124,117,248,.14); color: #c4b5fd; }
+        html[data-theme="dark"] .capture-auth-page .auth-feature strong { color: #e7edf7; }
+        html[data-theme="dark"] .capture-auth-page .auth-feature span { color: #94a3b8; }
+        html[data-theme="dark"] .capture-auth-page .auth-footer { color: #94a3b8; }
+        html[data-theme="dark"] .capture-auth-page .auth-footer > span:first-child { color: #cbd5e1; }
       `}</style>
     </main>
   );
 }
 
   return (
-    <main className="capture-page">
-      <div className="capture-container">
-        <header className="capture-header">
-          <div className="capture-heading-copy">
-            <div className="capture-breadcrumb">
-              <span className="breadcrumb-dot" />
-              PERSONAL KNOWLEDGE SPACE
+    <main className={styles.page}>
+      <header className={styles.header}>
+        <div className={styles.eyebrowRow}>
+          <p className={styles.eyebrow}>CAPTURE</p>
+          <div className={styles.privateBadge}>
+            <span className={styles.liveDot} />
+            Private workspace
+          </div>
+        </div>
+
+        <h1 className={styles.title}>
+          Capture a thought.{" "}
+          <span className={styles.titleAccent}>Keep it forever.</span>
+        </h1>
+
+        <p className={styles.subtitle}>
+          Save the things that matter today, so you can find them exactly when
+          you need them.
+        </p>
+
+        <div className={styles.headerActions}>
+          <button
+            type="button"
+            className={styles.ghostButton}
+            onClick={() => router.push("/memories")}
+          >
+            View memories <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </header>
+
+      <section className={styles.section} aria-label="Choose your source">
+        <div className={styles.sectionHead}>
+          <span className={styles.stepNumber}>01</span>
+          <h2 className={styles.sectionTitle}>Choose your source</h2>
+          <span className={styles.sectionHint}>START HERE</span>
+        </div>
+
+        <div className={styles.optionsGrid}>
+          {captureOptions.map((option) => {
+            const active = captureType === option.type;
+
+            return (
+              <button
+                key={option.type}
+                type="button"
+                className={`${styles.optionCard} ${
+                  active ? styles.optionCardActive : ""
+                }`}
+                onClick={() => changeType(option.type)}
+                aria-pressed={active}
+              >
+                <span className={styles.optionIcon}>{option.icon}</span>
+
+                <span className={styles.optionText}>
+                  <strong>{option.title}</strong>
+                  <small>{option.description}</small>
+                </span>
+
+                <span className={styles.optionCheck}>
+                  {active ? "✓" : "↗"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className={styles.workspace} aria-label="Capture workspace">
+        <div className={styles.sectionHead}>
+          <span className={styles.stepNumber}>02</span>
+          <h2 className={styles.sectionTitle}>Add the details</h2>
+          <span className={styles.sectionHint}>MAKE IT SEARCHABLE</span>
+        </div>
+
+        <div className={styles.formGrid}>
+          <label className={`${styles.field} ${styles.fieldFull}`}>
+            <span>
+              Memory title <b>*</b>
+            </span>
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="e.g. React interview preparation"
+              maxLength={200}
+            />
+          </label>
+
+          <label className={styles.field}>
+            <span>Category</span>
+            <select
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            >
+              {categories.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className={styles.field}>
+            <span>Source format</span>
+            <div className={styles.formatPill}>
+              <span className={styles.formatIcon}>{activeOption.icon}</span>
+              {activeOption.title}
+              <span className={styles.formatReady}>Selected</span>
+            </div>
+          </div>
+        </div>
+
+        {(captureType === "image" || captureType === "pdf") && (
+          <div
+            className={`${styles.dropzone} ${dragging ? styles.dragging : ""} ${
+              file ? styles.hasFile : ""
+            }`}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
+            onClick={() => fileInputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            aria-label="Choose a file or drop it here"
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              hidden
+              accept={activeOption.accept}
+              onChange={handleFileChange}
+            />
+
+            {file ? (
+              <>
+                <div className={`${styles.uploadIcon} ${styles.fileSelected}`}>
+                  ✓
+                </div>
+                <strong className={styles.uploadedName}>{file.name}</strong>
+                <small>
+                  {(file.size / 1024 / 1024).toFixed(2)} MB · Ready to save
+                </small>
+                <button
+                  type="button"
+                  className={styles.fileChange}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}
+                >
+                  Choose another file
+                </button>
+              </>
+            ) : (
+              <>
+                <div className={styles.uploadIcon}>↑</div>
+                <strong>
+                  Drop your {captureType === "pdf" ? "PDF" : "image"} here
+                </strong>
+                <small>or browse files from your device</small>
+                <span className={styles.fileLimits}>
+                  {captureType === "pdf"
+                    ? "PDF documents"
+                    : "PNG, JPEG or WebP images"}
+                </span>
+              </>
+            )}
+          </div>
+        )}
+
+        {captureType === "link" && (
+          <label className={`${styles.field} ${styles.blockField}`}>
+            <span>
+              Website or post URL <b>*</b>
+            </span>
+            <div className={styles.linkInput}>
+              <span>↗</span>
+              <input
+                type="url"
+                value={link}
+                onChange={(event) => setLink(event.target.value)}
+                placeholder="https://example.com/article"
+              />
+            </div>
+            <small className={styles.fieldHelp}>
+              Save the original address so you can return to it later.
+            </small>
+          </label>
+        )}
+
+        {captureType === "text" && (
+          <label className={`${styles.field} ${styles.blockField}`}>
+            <span>
+              Content <b>*</b>
+            </span>
+            <textarea
+              rows={8}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="Paste a message, a useful quote, meeting notes, an idea or anything worth remembering..."
+            />
+            <small className={styles.fieldHelp}>
+              Include the details you might search for in the future.
+            </small>
+          </label>
+        )}
+
+        {captureType === "voice" && (
+          <div className={styles.voiceCard}>
+            <div
+              className={`${styles.voiceOrb} ${recording ? styles.recording : ""}`}
+            >
+              {recording ? "●" : "♫"}
             </div>
 
-            <h1>
-              Capture a thought.
-              <br />
-              <span>Keep it forever.</span>
-            </h1>
+            <div className={styles.voiceTime}>
+              {formatRecordingTime(recordingTime)}
+            </div>
+
+            <h3>
+              {recording
+                ? "Recording in progress"
+                : audioUrl
+                  ? "Your recording is ready"
+                  : "Capture it in your own words"}
+            </h3>
 
             <p>
-              Save the things that matter today, so you can find them
-              exactly when you need them.
+              {recording
+                ? "Speak naturally. Stop when you've finished."
+                : audioUrl
+                  ? "Listen to your audio before saving it."
+                  : "Record a new note or upload an existing audio file."}
             </p>
+
+            {recording ? (
+              <button
+                type="button"
+                className={`${styles.recordButton} ${styles.stopRecording}`}
+                onClick={stopRecording}
+              >
+                <span>■</span> Stop recording
+              </button>
+            ) : !audioUrl ? (
+              <button
+                type="button"
+                className={styles.recordButton}
+                onClick={() => void startRecording()}
+              >
+                <span>●</span> Start recording
+              </button>
+            ) : (
+              <>
+                <audio
+                  className={styles.voicePlayer}
+                  controls
+                  controlsList="nodownload"
+                  preload="metadata"
+                  src={audioUrl}
+                />
+
+                <div className={styles.voiceActions}>
+                  <button
+                    type="button"
+                    className={styles.voiceSecondary}
+                    onClick={downloadRecording}
+                  >
+                    ↓ Download
+                  </button>
+
+                  <button
+                    type="button"
+                    className={styles.voiceSecondary}
+                    onClick={clearRecording}
+                  >
+                    ↻ Record again
+                  </button>
+                </div>
+              </>
+            )}
+
+            {!recording && (
+              <>
+                <div className={styles.voiceOr}>OR</div>
+
+                <input
+                  ref={audioInputRef}
+                  type="file"
+                  hidden
+                  accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.webm,.mp4"
+                  onChange={handleAudioFileChange}
+                />
+
+                <button
+                  type="button"
+                  className={styles.uploadAudioButton}
+                  onClick={() => audioInputRef.current?.click()}
+                >
+                  ↑ Upload an audio file
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        <div className={styles.divider} />
+
+        <div className={styles.sectionHead}>
+          <span className={styles.stepNumber}>03</span>
+          <h2 className={styles.sectionTitle}>Make it easier to find</h2>
+          <span className={styles.optionalLabel}>OPTIONAL</span>
+        </div>
+
+        <label className={`${styles.field} ${styles.blockField}`}>
+          <span>Summary</span>
+          <textarea
+            rows={3}
+            value={summary}
+            onChange={(event) => setSummary(event.target.value)}
+            placeholder="Add a short summary or generate one with AI..."
+          />
+        </label>
+
+        <div className={`${styles.field} ${styles.deadlineField}`}>
+          <div className={styles.deadlineLabelRow}>
+            <span>Deadline or reminder date</span>
+
+            {deadlineScanState === "scanning" ? (
+              <span className={`${styles.deadlinePill} ${styles.scanning}`} role="status">
+                <span className={styles.miniSpinner} aria-hidden="true" />
+                AI scanning for deadlines…
+              </span>
+            ) : deadline && deadlineSource === "ai" ? (
+              <span className={`${styles.deadlinePill} ${styles.detected}`}>
+                ✦ AI detected
+              </span>
+            ) : deadline && deadlineSource === "manual" ? (
+              <span className={`${styles.deadlinePill} ${styles.manual}`}>
+                Manual entry
+              </span>
+            ) : deadlineScanState === "needs_confirmation" ? (
+              <span className={`${styles.deadlinePill} ${styles.review}`}>
+                Needs confirmation
+              </span>
+            ) : deadlineScanState === "none" ? (
+              <span className={`${styles.deadlinePill} ${styles.none}`}>
+                No deadline detected
+              </span>
+            ) : null}
           </div>
 
-          <div className="header-actions">
-            <div className="private-badge">
-              <span>◈</span>
-              Private workspace
+          <div className={styles.deadlineInputRow}>
+            <input
+              type="datetime-local"
+              aria-label="Deadline or reminder date"
+              value={deadline}
+              onChange={(event) => {
+                const nextVal = event.target.value;
+                setDeadline(nextVal);
+                if (nextVal) {
+                  setManualDeadlineEdited(true);
+                  setDeadlineSource("manual");
+                } else {
+                  setManualDeadlineEdited(false);
+                  setDeadlineSource("none");
+                  setSelectedDeadlineId(null);
+                }
+              }}
+            />
+
+            {deadline && (
+              <button
+                type="button"
+                className={styles.deadlineClearButton}
+                onClick={() => {
+                  setDeadline("");
+                  setManualDeadlineEdited(true);
+                  setDeadlineSource("none");
+                  setSelectedDeadlineId(null);
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {deadline && (() => {
+            const iso = dateTimeLocalInZoneToISO(deadline, userTimeZone);
+            if (!iso) return null;
+            const activeMatch =
+              detectedDeadlines.find((item) => item.id === selectedDeadlineId) ?? null;
+
+            return (
+              <div className={styles.deadlineConfirmedCard}>
+                <div className={styles.deadlineConfirmedTop}>
+                  <strong>
+                    {deadlineSource === "ai"
+                      ? "Deadline detected & ready"
+                      : "Deadline scheduled"}
+                  </strong>
+                  <span className={styles.deadlineTzTag}>{userTimeZone}</span>
+                </div>
+
+                <div className={styles.deadlinePreviewDatetime}>
+                  {formatDeadlinePreview(iso, userTimeZone)}
+                </div>
+
+                {activeMatch && deadlineSource === "ai" && (
+                  <div className={styles.deadlineMetaGrid}>
+                    <span>
+                      <strong>Event:</strong> {activeMatch.eventName}
+                    </span>
+                    <span className={styles.deadlineTypeChip}>
+                      {activeMatch.deadlineType}
+                    </span>
+                    <span className={styles.deadlineConfidenceChip}>
+                      {Math.round(activeMatch.confidence * 100)}% confidence
+                    </span>
+                  </div>
+                )}
+
+                {activeMatch && deadlineSource === "ai" && (
+                  <small className={styles.deadlineQuote}>
+                    Matched: &ldquo;{activeMatch.originalText}&rdquo;
+                    {!activeMatch.hasExplicitTime
+                      ? " · Time not specified (defaulted to 11:59 PM)"
+                      : ""}
+                  </small>
+                )}
+
+                <small className={styles.deadlineReminderNote}>
+                  {deadlineRemindersEnabled
+                    ? `Reminders will be scheduled automatically (${userTimeZone}).`
+                    : "Automatic deadline reminders are paused in Settings."}
+                </small>
+              </div>
+            );
+          })()}
+
+          {detectedDeadlines.length > 0 &&
+            (deadlineScanState === "needs_confirmation" ||
+              manualDeadlineEdited ||
+              detectedDeadlines.length > 1) && (
+              <div className={styles.deadlineCandidatesBox}>
+                <div className={styles.deadlineCandidatesHead}>
+                  <strong>
+                    {detectedDeadlines.length > 1
+                      ? "Multiple deadlines detected — select one"
+                      : manualDeadlineEdited
+                        ? "AI also detected a deadline"
+                        : "Suggested deadline (please confirm)"}
+                  </strong>
+                </div>
+
+                <div className={styles.deadlineCandidatesList}>
+                  {detectedDeadlines.map((candidate) => {
+                    const isSelected =
+                      deadlineSource === "ai" &&
+                      selectedDeadlineId === candidate.id;
+
+                    return (
+                      <button
+                        key={candidate.id}
+                        type="button"
+                        className={`${styles.deadlineCandidateCard} ${
+                          isSelected ? styles.selected : ""
+                        }`}
+                        onClick={() => selectDetectedDeadline(candidate)}
+                      >
+                        <div className={styles.candidateTop}>
+                          <strong>{candidate.eventName}</strong>
+                          <span className={styles.candidateBadges}>
+                            <span className={styles.deadlineTypeChip}>
+                              {candidate.deadlineType}
+                            </span>
+                            <span className={styles.deadlineConfidenceChip}>
+                              {Math.round(candidate.confidence * 100)}%
+                            </span>
+                          </span>
+                        </div>
+
+                        <div className={styles.candidateDate}>
+                          {formatDeadlinePreview(
+                            candidate.deadlineISO,
+                            candidate.timeZone || userTimeZone
+                          )}
+                        </div>
+
+                        <div className={styles.candidateQuote}>
+                          &ldquo;{candidate.originalText}&rdquo;
+                          {!candidate.isConfirmed && candidate.reason
+                            ? ` · ${candidate.reason}`
+                            : ""}
+                        </div>
+
+                        <span className={styles.candidateAction}>
+                          {isSelected
+                            ? "✓ Selected"
+                            : candidate.isConfirmed
+                              ? "Use this deadline"
+                              : "Confirm & use deadline"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+          {deadlineScanState === "none" && !deadline && (
+            <div className={styles.deadlineEmptyNotice}>
+              No deadline was found in this content. You can still set one
+              manually above if needed.
             </div>
+          )}
+
+          {deadlineScanState === "error" && deadlineScanError && !deadline && (
+            <div className={`${styles.deadlineEmptyNotice} ${styles.error}`}>
+              {deadlineScanError}
+            </div>
+          )}
+
+          <small className={styles.fieldHelp}>
+            AI automatically scans screenshots, PDFs, links, voice notes and
+            text for deadlines in {userTimeZone}. Edit anytime without
+            overwriting your manual entries.
+          </small>
+        </div>
+
+        {aiTags.length > 0 && (
+          <div className={`${styles.field} ${styles.tagsField}`}>
+            <span>AI-suggested tags</span>
+            <div className={styles.tagsList}>
+              {aiTags.map((tag, index) => (
+                <span className={styles.tagChip} key={`${tag}-${index}`}>
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <label className={styles.importantToggle}>
+          <input
+            type="checkbox"
+            checked={isImportant}
+            onChange={(event) => setIsImportant(event.target.checked)}
+          />
+
+          <span className={styles.importantCheckbox}>★</span>
+
+          <span className={styles.importantCopy}>
+            <strong>Mark as important</strong>
+            <small>Keep this memory easy to spot later.</small>
+          </span>
+        </label>
+
+        {status && (
+          <div
+            className={`${styles.statusMessage} ${
+              status.type === "success" ? styles.success : styles.error
+            }`}
+            role={status.type === "error" ? "alert" : "status"}
+          >
+            <span className={styles.statusIcon}>
+              {status.type === "success" ? "✓" : "!"}
+            </span>
+            <span>{status.text}</span>
+          </div>
+        )}
+
+        <div className={styles.saveActions}>
+          <div className={styles.saveNote}>
+            <span>◈</span>
+            <span>
+              <strong>Your memory, your space.</strong>
+              <small>Saved to your TraceMind account.</small>
+            </span>
+          </div>
+
+          <div className={styles.saveButtons}>
+            <button
+              type="button"
+              className={styles.aiButton}
+              onClick={() => void analyzeWithAI()}
+              disabled={!canAnalyze}
+            >
+              {aiLoading ? (
+                <>
+                  <span className={styles.buttonSpinner} />
+                  Analyzing…
+                </>
+              ) : (
+                <>
+                  <span className={styles.aiSparkle}>✳</span>
+                  Analyze with AI
+                </>
+              )}
+            </button>
 
             <button
               type="button"
-              className="header-secondary"
-              onClick={() => router.push("/memories")}
+              className={styles.saveButton}
+              onClick={() => void saveMemory()}
+              disabled={!canSave}
             >
-              View memories <span aria-hidden="true">↗</span>
+              {loading ? (
+                <>
+                  <span className={styles.buttonSpinner} />
+                  Saving…
+                </>
+              ) : (
+                <>
+                  Save memory
+                  <span>→</span>
+                </>
+              )}
             </button>
           </div>
-        </header>
-
-        <div className="capture-layout">
-          <section className="capture-panel">
-            <div className="panel-topline">
-              <div>
-                <span className="step-number">01</span>
-                <h2>Choose your source</h2>
-              </div>
-
-              <span className="step-caption">START HERE</span>
-            </div>
-
-            <div className="capture-options">
-              {captureOptions.map((option) => {
-                const active = captureType === option.type;
-
-                return (
-                  <button
-                    key={option.type}
-                    type="button"
-                    className={`capture-option ${active ? "selected" : ""}`}
-                    onClick={() => changeType(option.type)}
-                    aria-pressed={active}
-                  >
-                    <span className="option-icon">{option.icon}</span>
-
-                    <span className="option-text">
-                      <strong>{option.title}</strong>
-                      <small>{option.description}</small>
-                    </span>
-
-                    <span className="option-check">
-                      {active ? "✓" : "↗"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="form-divider" />
-
-            <div className="panel-topline details-heading">
-              <div>
-                <span className="step-number">02</span>
-                <h2>Add the details</h2>
-              </div>
-
-              <span className="step-caption">MAKE IT SEARCHABLE</span>
-            </div>
-
-            <div className="form-grid">
-              <label className="field full">
-                <span>Memory title <b>*</b></span>
-                <input
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  placeholder="e.g. React interview preparation"
-                  maxLength={200}
-                />
-              </label>
-
-              <label className="field">
-                <span>Category</span>
-                <select
-                  value={category}
-                  onChange={(event) => setCategory(event.target.value)}
-                >
-                  {categories.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="field">
-                <span>Source format</span>
-                <div className="format-pill">
-                  <span>{activeOption.icon}</span>
-                  {activeOption.title}
-                  <span className="format-ready">Selected</span>
-                </div>
-              </div>
-            </div>
-
-            {(captureType === "image" || captureType === "pdf") && (
-              <div
-                className={`dropzone ${dragging ? "dragging" : ""} ${
-                  file ? "has-file" : ""
-                }`}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                role="button"
-                tabIndex={0}
-                aria-label="Choose a file or drop it here"
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  hidden
-                  accept={activeOption.accept}
-                  onChange={handleFileChange}
-                />
-
-                {file ? (
-                  <>
-                    <div className="upload-icon file-selected">✓</div>
-                    <strong className="uploaded-name">{file.name}</strong>
-                    <small>
-                      {(file.size / 1024 / 1024).toFixed(2)} MB · Ready
-                      to save
-                    </small>
-                    <button
-                      type="button"
-                      className="file-change"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        fileInputRef.current?.click();
-                      }}
-                    >
-                      Choose another file
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <div className="upload-icon">↑</div>
-                    <strong>
-                      Drop your {captureType === "pdf" ? "PDF" : "image"}{" "}
-                      here
-                    </strong>
-                    <small>or browse files from your device</small>
-                    <span className="file-limits">
-                      {captureType === "pdf"
-                        ? "PDF documents"
-                        : "PNG, JPEG or WebP images"}
-                    </span>
-                  </>
-                )}
-              </div>
-            )}
-
-            {captureType === "link" && (
-              <label className="field block">
-                <span>Website or post URL <b>*</b></span>
-                <div className="link-input">
-                  <span>↗</span>
-                  <input
-                    type="url"
-                    value={link}
-                    onChange={(event) => setLink(event.target.value)}
-                    placeholder="https://example.com/article"
-                  />
-                </div>
-                <small className="field-help">
-                  Save the original address so you can return to it later.
-                </small>
-              </label>
-            )}
-
-            {captureType === "text" && (
-              <label className="field block">
-                <span>Content <b>*</b></span>
-                <textarea
-                  rows={8}
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                  placeholder="Paste a message, a useful quote, meeting notes, an idea or anything worth remembering..."
-                />
-                <small className="field-help">
-                  Include the details you might search for in the future.
-                </small>
-              </label>
-            )}
-
-            {captureType === "voice" && (
-              <div className="voice-card">
-                <div className={`voice-orb ${recording ? "recording" : ""}`}>
-                  {recording ? "●" : "♫"}
-                </div>
-
-                <div className="voice-time">
-                  {formatRecordingTime(recordingTime)}
-                </div>
-
-                <h3>
-                  {recording
-                    ? "Recording in progress"
-                    : audioUrl
-                      ? "Your recording is ready"
-                      : "Capture it in your own words"}
-                </h3>
-
-                <p>
-                  {recording
-                    ? "Speak naturally. Stop when you've finished."
-                    : audioUrl
-                      ? "Listen to your audio before saving it."
-                      : "Record a new note or upload an existing audio file."}
-                </p>
-
-                {recording ? (
-                  <button
-                    type="button"
-                    className="record-button stop-recording"
-                    onClick={stopRecording}
-                  >
-                    <span>■</span> Stop recording
-                  </button>
-                ) : !audioUrl ? (
-                  <button
-                    type="button"
-                    className="record-button"
-                    onClick={() => void startRecording()}
-                  >
-                    <span>●</span> Start recording
-                  </button>
-                ) : (
-                  <>
-                  <audio
-  className="voice-player"
-  controls
-  controlsList="nodownload"
-  preload="metadata"
-  src={audioUrl}
-/>
-
-                    <div className="voice-actions">
-                      <button
-                        type="button"
-                        className="voice-secondary"
-                        onClick={downloadRecording}
-                      >
-                        ↓ Download
-                      </button>
-
-                      <button
-                        type="button"
-                        className="voice-secondary"
-                        onClick={clearRecording}
-                      >
-                        ↻ Record again
-                      </button>
-                    </div>
-                  </>
-                )}
-
-                {!recording && (
-                  <>
-                    <div className="voice-or">OR</div>
-
-                    <input
-                      ref={audioInputRef}
-                      type="file"
-                      hidden
-                      accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.webm,.mp4"
-                      onChange={handleAudioFileChange}
-                    />
-
-                    <button
-                      type="button"
-                      className="upload-audio-button"
-                      onClick={() => audioInputRef.current?.click()}
-                    >
-                      ↑ Upload an audio file
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-
-            <div className="form-divider details-divider" />
-
-            <div className="panel-topline optional-heading">
-              <div>
-                <span className="step-number">03</span>
-                <h2>Make it easier to find</h2>
-              </div>
-
-              <span className="optional-label">OPTIONAL</span>
-            </div>
-
-            <label className="field block">
-              <span>Summary</span>
-              <textarea
-                rows={3}
-                value={summary}
-                onChange={(event) => setSummary(event.target.value)}
-                placeholder="Add a short summary or generate one with AI..."
-              />
-            </label>
-
-            <div className="field block deadline-field">
-              <div className="deadline-label-row">
-                <span>Deadline or reminder date</span>
-
-                {deadlineScanState === "scanning" ? (
-                  <span className="deadline-pill scanning" role="status">
-                    <span className="mini-spinner" aria-hidden="true" />
-                    AI scanning for deadlines…
-                  </span>
-                ) : deadline && deadlineSource === "ai" ? (
-                  <span className="deadline-pill detected">
-                    ✦ AI detected
-                  </span>
-                ) : deadline && deadlineSource === "manual" ? (
-                  <span className="deadline-pill manual">
-                    Manual entry
-                  </span>
-                ) : deadlineScanState === "needs_confirmation" ? (
-                  <span className="deadline-pill review">
-                    Needs confirmation
-                  </span>
-                ) : deadlineScanState === "none" ? (
-                  <span className="deadline-pill none">
-                    No deadline detected
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="deadline-input-row">
-                <input
-                  type="datetime-local"
-                  aria-label="Deadline or reminder date"
-                  value={deadline}
-                  onChange={(event) => {
-                    const nextVal = event.target.value;
-                    setDeadline(nextVal);
-                    if (nextVal) {
-                      setManualDeadlineEdited(true);
-                      setDeadlineSource("manual");
-                    } else {
-                      setManualDeadlineEdited(false);
-                      setDeadlineSource("none");
-                      setSelectedDeadlineId(null);
-                    }
-                  }}
-                />
-
-                {deadline && (
-                  <button
-                    type="button"
-                    className="deadline-clear-button"
-                    onClick={() => {
-                      setDeadline("");
-                      setManualDeadlineEdited(true);
-                      setDeadlineSource("none");
-                      setSelectedDeadlineId(null);
-                    }}
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-
-              {deadline && (() => {
-                const iso = dateTimeLocalInZoneToISO(deadline, userTimeZone);
-                if (!iso) return null;
-                const activeMatch =
-                  detectedDeadlines.find((item) => item.id === selectedDeadlineId) ?? null;
-
-                return (
-                  <div className="deadline-confirmed-card">
-                    <div className="deadline-confirmed-top">
-                      <strong>
-                        {deadlineSource === "ai"
-                          ? "Deadline detected & ready"
-                          : "Deadline scheduled"}
-                      </strong>
-                      <span className="deadline-tz-tag">{userTimeZone}</span>
-                    </div>
-
-                    <div className="deadline-preview-datetime">
-                      {formatDeadlinePreview(iso, userTimeZone)}
-                    </div>
-
-                    {activeMatch && deadlineSource === "ai" && (
-                      <div className="deadline-meta-grid">
-                        <span>
-                          <strong>Event:</strong> {activeMatch.eventName}
-                        </span>
-                        <span className="deadline-type-chip">
-                          {activeMatch.deadlineType}
-                        </span>
-                        <span className="deadline-confidence-chip">
-                          {Math.round(activeMatch.confidence * 100)}% confidence
-                        </span>
-                      </div>
-                    )}
-
-                    {activeMatch && deadlineSource === "ai" && (
-                      <small className="deadline-quote">
-                        Matched: &ldquo;{activeMatch.originalText}&rdquo;
-                        {!activeMatch.hasExplicitTime
-                          ? " · Time not specified (defaulted to 11:59 PM)"
-                          : ""}
-                      </small>
-                    )}
-
-                    <small className="deadline-reminder-note">
-                      {deadlineRemindersEnabled
-                        ? `Reminders will be scheduled automatically (${userTimeZone}).`
-                        : "Automatic deadline reminders are paused in Settings."}
-                    </small>
-                  </div>
-                );
-              })()}
-
-              {detectedDeadlines.length > 0 &&
-                (deadlineScanState === "needs_confirmation" ||
-                  manualDeadlineEdited ||
-                  detectedDeadlines.length > 1) && (
-                  <div className="deadline-candidates-box">
-                    <div className="deadline-candidates-head">
-                      <strong>
-                        {detectedDeadlines.length > 1
-                          ? "Multiple deadlines detected — select one"
-                          : manualDeadlineEdited
-                          ? "AI also detected a deadline"
-                          : "Suggested deadline (please confirm)"}
-                      </strong>
-                    </div>
-
-                    <div className="deadline-candidates-list">
-                      {detectedDeadlines.map((candidate) => {
-                        const isSelected =
-                          deadlineSource === "ai" &&
-                          selectedDeadlineId === candidate.id;
-
-                        return (
-                          <button
-                            key={candidate.id}
-                            type="button"
-                            className={`deadline-candidate-card ${
-                              isSelected ? "selected" : ""
-                            }`}
-                            onClick={() => selectDetectedDeadline(candidate)}
-                          >
-                            <div className="candidate-top">
-                              <strong>{candidate.eventName}</strong>
-                              <span className="candidate-badges">
-                                <span className="deadline-type-chip">
-                                  {candidate.deadlineType}
-                                </span>
-                                <span className="deadline-confidence-chip">
-                                  {Math.round(candidate.confidence * 100)}%
-                                </span>
-                              </span>
-                            </div>
-
-                            <div className="candidate-date">
-                              {formatDeadlinePreview(
-                                candidate.deadlineISO,
-                                candidate.timeZone || userTimeZone
-                              )}
-                            </div>
-
-                            <div className="candidate-quote">
-                              &ldquo;{candidate.originalText}&rdquo;
-                              {!candidate.isConfirmed && candidate.reason
-                                ? ` · ${candidate.reason}`
-                                : ""}
-                            </div>
-
-                            <span className="candidate-action">
-                              {isSelected
-                                ? "✓ Selected"
-                                : candidate.isConfirmed
-                                ? "Use this deadline"
-                                : "Confirm & use deadline"}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-              {deadlineScanState === "none" && !deadline && (
-                <div className="deadline-empty-notice">
-                  No deadline was found in this content. You can still set one
-                  manually above if needed.
-                </div>
-              )}
-
-              {deadlineScanState === "error" && deadlineScanError && !deadline && (
-                <div className="deadline-empty-notice error">
-                  {deadlineScanError}
-                </div>
-              )}
-
-              <small className="field-help">
-                AI automatically scans screenshots, PDFs, links, voice notes and
-                text for deadlines in {userTimeZone}. Edit anytime without
-                overwriting your manual entries.
-              </small>
-            </div>
-
-            {aiTags.length > 0 && (
-              <div className="field block tags-field">
-                <span>AI-suggested tags</span>
-                <div className="tags-list">
-                  {aiTags.map((tag, index) => (
-                    <span className="tag-chip" key={`${tag}-${index}`}>
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <label className="important-toggle">
-              <input
-                type="checkbox"
-                checked={isImportant}
-                onChange={(event) => setIsImportant(event.target.checked)}
-              />
-
-              <span className="important-checkbox">★</span>
-
-              <span className="important-copy">
-                <strong>Mark as important</strong>
-                <small>Keep this memory easy to spot later.</small>
-              </span>
-            </label>
-
-            {status && (
-              <div
-                className={`status-message ${status.type}`}
-                role={status.type === "error" ? "alert" : "status"}
-              >
-                <span className="status-icon">
-                  {status.type === "success" ? "✓" : "!"}
-                </span>
-                <span>{status.text}</span>
-              </div>
-            )}
-
-            <div className="save-actions">
-              <div className="save-note">
-                <span>◈</span>
-                <span>
-                  <strong>Your memory, your space.</strong>
-                  <small>Saved to your TraceMind account.</small>
-                </span>
-              </div>
-
-              <div className="save-buttons">
-                <button
-                  type="button"
-                  className="ai-button"
-                  onClick={() => void analyzeWithAI()}
-                  disabled={!canAnalyze}
-                >
-                  {aiLoading ? (
-                    <>
-                      <span className="button-spinner" />
-                      Analyzing…
-                    </>
-                  ) : (
-                    <>
-                      <span className="ai-sparkle">✳</span>
-                      Analyze with AI
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  className="save-button"
-                  onClick={() => void saveMemory()}
-                  disabled={!canSave}
-                >
-                  {loading ? (
-                    <>
-                      <span className="button-spinner" />
-                      Saving…
-                    </>
-                  ) : (
-                    <>
-                      Save memory
-                      <span>→</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </section>
-
-          <aside className="capture-sidebar">
-            <div className="sidebar-glow" />
-
-            <div className="sidebar-brand">
-             <span className="sidebar-brand-icon">T</span>
-
-<span className="sidebar-brand-name">
-  <span>Trace</span>
-  <span>Mind</span>
-</span>
-              <span className="sidebar-version">YOUR SECOND BRAIN</span>
-            </div>
-
-            <div className="sidebar-intro">
-              <span className="sidebar-eyebrow">A LITTLE MORE CLARITY</span>
-              <h2>
-                Remember
-                <br />
-                <em>what matters.</em>
-              </h2>
-              <p>
-                Collect information now. Find the right detail when it
-                counts.
-              </p>
-            </div>
-
-            <div className="sidebar-steps">
-              <div className="sidebar-step">
-                <span className="sidebar-step-icon">01</span>
-                <div>
-                  <strong>Capture anything</strong>
-                  <p>Keep links, screenshots, files, notes and audio together.</p>
-                </div>
-              </div>
-
-              <div className="sidebar-step">
-                <span className="sidebar-step-icon">02</span>
-                <div>
-                  <strong>Understand it with AI</strong>
-                  <p>Generate summaries, useful tags and possible dates.</p>
-                </div>
-              </div>
-
-              <div className="sidebar-step">
-                <span className="sidebar-step-icon">03</span>
-                <div>
-                  <strong>Find it again</strong>
-                  <p>Build a personal library of information you value.</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="sidebar-privacy">
-              <span className="privacy-icon">◈</span>
-              <div>
-                <strong>Made for your memories</strong>
-                <p>
-                  Your saved content is associated with your account.
-                  Storage privacy also depends on your Supabase policies.
-                </p>
-              </div>
-            </div>
-
-            <div className="sidebar-bottom">
-              <span className="sidebar-bottom-dot" />
-              YOUR PERSONAL KNOWLEDGE SPACE
-            </div>
-          </aside>
         </div>
-
-        <footer className="capture-footer">
-          <span>© TraceMind</span>
-          <span>Capture today. Remember tomorrow.</span>
-          <button
-            type="button"
-            onClick={() => router.push("/memories")}
-          >
-            Browse your memories →
-          </button>
-        </footer>
-      </div>
-
-      <style jsx>{`
-        .capture-page {
-          --capture-bg: #f6f7fb;
-          --capture-card: #ffffff;
-          --capture-text: #20213a;
-          --capture-muted: #7c8297;
-          --capture-border: #e7e9f1;
-          --capture-accent: #6b5ce7;
-          --capture-accent-light: #f0edff;
-
-          min-height: 100vh;
-          padding: 38px 24px 28px;
-          background: var(--capture-bg);
-          color: var(--capture-text);
-          font-family: Inter, ui-sans-serif, system-ui, -apple-system,
-            BlinkMacSystemFont, "Segoe UI", sans-serif;
-          -webkit-font-smoothing: antialiased;
-        }
-
-        .capture-page *,
-        .capture-page *::before,
-        .capture-page *::after {
-          box-sizing: border-box;
-        }
-
-        .capture-container {
-          width: 100%;
-          max-width: 1240px;
-          margin: 0 auto;
-        }
-
-        .capture-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          gap: 24px;
-          margin-bottom: 30px;
-        }
-
-        .capture-breadcrumb {
-          display: flex;
-          align-items: center;
-
-          align-items: center;
-          gap: 9px;
-          margin-bottom: 18px;
-          color: #7b7d96;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 1.9px;
-        }
-
-        .breadcrumb-dot,
-        .sidebar-bottom-dot {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          background: #6b5ce7;
-          box-shadow: 0 0 0 4px rgba(107, 92, 231, 0.1);
-        }
-
-        .capture-heading-copy h1 {
-          margin: 0;
-          font-size: clamp(36px, 4.5vw, 53px);
-          font-weight: 800;
-          line-height: 1.08;
-          letter-spacing: -2.5px;
-        }
-
-        .capture-heading-copy h1 span {
-          color: var(--capture-accent);
-        }
-
-        .capture-heading-copy > p {
-          max-width: 600px;
-          margin: 17px 0 0;
-          color: var(--capture-muted);
-          font-size: 14px;
-          line-height: 1.8;
-        }
-
-        .header-actions {
-          display: flex;
-          flex-direction: column;
-          align-items: flex-end;
-          gap: 12px;
-          padding-top: 5px;
-        }
-
-        .private-badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          padding: 10px 13px;
-          border: 1px solid #e5e8ef;
-          border-radius: 999px;
-          background: white;
-          color: #5e6579;
-          font-size: 11px;
-          font-weight: 700;
-          white-space: nowrap;
-        }
-
-        .private-badge span {
-          color: #2e9b72;
-          font-size: 15px;
-        }
-
-        .header-secondary {
-          display: inline-flex;
-          align-items: center;
-          gap: 10px;
-          padding: 11px 15px;
-          border: 1px solid var(--capture-border);
-          border-radius: 11px;
-          background: white;
-          color: #555d73;
-          font: inherit;
-          font-size: 12px;
-          font-weight: 750;
-          cursor: pointer;
-          transition: all 0.2s ease;
-        }
-
-        .header-secondary:hover {
-          border-color: #c8c1ff;
-          color: var(--capture-accent);
-          transform: translateY(-1px);
-        }
-
-        .capture-layout {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) 320px;
-          align-items: start;
-          gap: 22px;
-        }
-
-        .capture-panel {
-          min-width: 0;
-          padding: 30px;
-          border: 1px solid var(--capture-border);
-          border-radius: 21px;
-          background: var(--capture-card);
-          box-shadow: 0 7px 28px rgba(39, 42, 82, 0.025);
-        }
-
-        .panel-topline {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          margin-bottom: 17px;
-        }
-
-        .panel-topline > div {
-          display: flex;
-          align-items: center;
-          gap: 11px;
-          min-width: 0;
-        }
-
-        .step-number {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 29px;
-          height: 29px;
-          flex-shrink: 0;
-          border-radius: 9px;
-          background: var(--capture-accent-light);
-          color: var(--capture-accent);
-          font-size: 10px;
-          font-weight: 850;
-        }
-
-        .panel-topline h2 {
-          margin: 0;
-          font-size: 16px;
-          font-weight: 800;
-          letter-spacing: -0.45px;
-        }
-
-        .step-caption,
-        .optional-label {
-          color: #a0a4b5;
-          font-size: 9px;
-          font-weight: 800;
-          letter-spacing: 1px;
-          white-space: nowrap;
-        }
-
-        .capture-options {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 10px;
-        }
-
-        .capture-option {
-          display: flex;
-          align-items: center;
-          gap: 11px;
-          min-width: 0;
-          padding: 13px;
-          border: 1px solid #e8eaf2;
-          border-radius: 13px;
-          background: #fcfcfe;
-          color: var(--capture-text);
-          text-align: left;
-          cursor: pointer;
-          transition:
-            border-color 0.2s ease,
-            background 0.2s ease,
-            transform 0.2s ease,
-            box-shadow 0.2s ease;
-        }
-
-        .capture-option:hover {
-          transform: translateY(-1px);
-          border-color: #c9c2ff;
-        }
-
-        .capture-option.selected {
-          border-color: #a79bff;
-          background: #f5f3ff;
-          box-shadow: 0 0 0 2px rgba(107, 92, 231, 0.06);
-        }
-
-        .option-icon {
-          display: grid;
-          width: 40px;
-          height: 40px;
-          flex-shrink: 0;
-          place-items: center;
-          border: 1px solid #e8e7f5;
-          border-radius: 12px;
-          background: white;
-          color: var(--capture-accent);
-          font-size: 18px;
-          font-weight: 800;
-        }
-
-        .option-text {
-          display: grid;
-          min-width: 0;
-          flex: 1;
-          gap: 5px;
-        }
-
-        .option-text strong {
-          overflow: hidden;
-          font-size: 12px;
-          font-weight: 800;
-          text-overflow: ellipsis;
-        }
-
-        .option-text small {
-          overflow: hidden;
-          color: #888da0;
-          font-size: 10px;
-          line-height: 1.45;
-          text-overflow: ellipsis;
-        }
-
-        .option-check {
-          color: #a3a5b5;
-          font-size: 13px;
-        }
-
-        .capture-option.selected .option-check {
-          color: var(--capture-accent);
-          font-weight: 900;
-        }
-
-        .form-divider {
-          height: 1px;
-          margin: 27px 0;
-          background: #eceef4;
-        }
-
-        .details-heading {
-          margin-bottom: 18px;
-        }
-
-        .form-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 17px;
-        }
-
-        .field {
-          display: grid;
-          min-width: 0;
-          gap: 8px;
-        }
-
-        .field.full,
-        .field.block {
-          grid-column: 1 / -1;
-        }
-
-        .field > span {
-          color: #4c5269;
-          font-size: 12px;
-          font-weight: 750;
-          letter-spacing: -0.1px;
-        }
-
-        .field > span b {
-          color: #e25c67;
-        }
-
-        .field input,
-        .field select,
-        .field textarea {
-          width: 100%;
-          min-width: 0;
-          border: 1px solid #e0e3ed;
-          border-radius: 11px;
-          outline: none;
-          background: #fff;
-          color: #272940;
-          font-family: inherit;
-          font-size: 13px;
-          font-weight: 450;
-          line-height: 1.65;
-          transition:
-            border-color 0.2s ease,
-            box-shadow 0.2s ease;
-        }
-
-        .field input,
-        .field select {
-          min-height: 45px;
-          padding: 10px 12px;
-        }
-
-        .field textarea {
-          min-height: 90px;
-          padding: 13px 14px;
-          resize: vertical;
-        }
-
-        .field input::placeholder,
-        .field textarea::placeholder {
-          color: #a0a5b6;
-        }
-
-        .field input:focus,
-        .field select:focus,
-        .field textarea:focus {
-          border-color: #9b8eff;
-          box-shadow: 0 0 0 3px rgba(107, 92, 231, 0.1);
-        }
-
-        .format-pill {
-          display: flex;
-          align-items: center;
-          gap: 9px;
-          min-height: 45px;
-          padding: 10px 12px;
-          border: 1px solid #e4e5ef;
-          border-radius: 11px;
-          background: #fafafe;
-          color: #555c72;
-          font-size: 12px;
-          font-weight: 700;
-        }
-
-        .format-pill > span:first-child {
-          color: var(--capture-accent);
-          font-size: 16px;
-        }
-
-        .format-ready {
-          margin-left: auto;
-          color: #9297a8;
-          font-size: 10px;
-          font-weight: 500;
-        }
-
-        .dropzone {
-          display: flex;
-          min-height: 195px;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          margin-top: 18px;
-          padding: 24px;
-          border: 1.5px dashed #d5d6e6;
-          border-radius: 16px;
-          background: #fbfbfe;
-          text-align: center;
-          cursor: pointer;
-          transition:
-            background 0.2s ease,
-            border-color 0.2s ease;
-        }
-
-        .dropzone:hover,
-        .dropzone.dragging {
-          border-color: #9485ff;
-          background: #f5f3ff;
-        }
-
-        .dropzone.has-file {
-          border-color: #9dd9bd;
-          background: #f6fcf8;
-        }
-
-        .upload-icon {
-          display: grid;
-          width: 48px;
-          height: 48px;
-          place-items: center;
-          margin-bottom: 13px;
-          border: 1px solid #e5d0ff;
-          border-radius: 15px;
-          background: #f0edff;
-          color: var(--capture-accent);
-          font-size: 24px;
-          font-weight: 600;
-        }
-
-        .upload-icon.file-selected {
-          border-color: #d3efdf;
-          background: #eaf8f0;
-          color: #218357;
-        }
-
-        .dropzone > strong {
-          max-width: 100%;
-          overflow-wrap: anywhere;
-          color: #30334a;
-          font-size: 13px;
-          font-weight: 800;
-        }
-
-        .dropzone > small {
-          margin-top: 7px;
-          color: #898fa2;
-          font-size: 11px;
-        }
-
-        .file-limits {
-          margin-top: 17px;
-          padding: 6px 10px;
-          border: 1px solid #e8e9f1;
-          border-radius: 7px;
-          background: white;
-          color: #777e92;
-          font-size: 10px;
-          font-weight: 650;
-        }
-
-        .file-change {
-          margin-top: 13px;
-          border: none;
-          background: transparent;
-          color: var(--capture-accent);
-          font-family: inherit;
-          font-size: 11px;
-          font-weight: 800;
-          cursor: pointer;
-        }
-
-        .link-input {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          min-width: 0;
-          padding: 0 12px;
-          border: 1px solid #e0e3ed;
-          border-radius: 11px;
-          background: white;
-        }
-
-        .link-input:focus-within {
-          border-color: #9b8eff;
-          box-shadow: 0 0 0 3px rgba(107, 92, 231, 0.1);
-        }
-
-        .link-input > span {
-          color: var(--capture-accent);
-          font-size: 17px;
-        }
-
-        .link-input input {
-          min-width: 0;
-          border: none;
-          box-shadow: none !important;
-        }
-
-        .field-help {
-          color: #9298a9;
-          font-size: 11px;
-          line-height: 1.65;
-        }
-
-        .voice-card {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          margin-top: 18px;
-          padding: 30px 22px;
-          border: 1px solid #e7e7f1;
-          border-radius: 18px;
-          background:
-            radial-gradient(circle at 50% 0%, #f2efff 0, transparent 52%),
-            #fcfcff;
-          text-align: center;
-        }
-
-        .voice-orb {
-          display: grid;
-          width: 69px;
-          height: 69px;
-          place-items: center;
-          margin-bottom: 17px;
-          border: 1px solid #e5dfff;
-          border-radius: 50%;
-          background: #f0edff;
-          color: var(--capture-accent);
-          font-size: 27px;
-          box-shadow: 0 0 0 8px rgba(107, 92, 231, 0.045);
-        }
-
-        .voice-orb.recording {
-          border-color: #ffcaca;
-          background: #fff0f0;
-          color: #d64755;
-          animation: voice-pulse 1.6s infinite;
-        }
-
-        .voice-time {
-          margin-bottom: 8px;
-          color: #272940;
-          font-size: 27px;
-          font-weight: 800;
-          letter-spacing: 1px;
-          font-variant-numeric: tabular-nums;
-        }
-
-        .voice-card h3 {
-          margin: 0;
-          color: #30334a;
-          font-size: 15px;
-          font-weight: 800;
-        }
-
-        .voice-card > p {
-          max-width: 350px;
-          margin: 9px 0 18px;
-          color: #868ca0;
-          font-size: 12px;
-          line-height: 1.75;
-        }
-
-        .record-button {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 9px;
-          min-height: 43px;
-          padding: 0 18px;
-          border: none;
-          border-radius: 11px;
-          background: #6b5ce7;
-          color: white;
-          font-family: inherit;
-          font-size: 12px;
-          font-weight: 800;
-          cursor: pointer;
-          transition: transform 0.2s ease;
-        }
-
-        .record-button:hover {
-          transform: translateY(-1px);
-        }
-
-        .record-button.stop-recording {
-          background: #c93f4d;
-        }
-
-        .audio-player {
-          width: 100%;
-          max-width: 430px;
-          margin: 6px 0 12px;
-        }
-
-        .voice-actions {
-          display: flex;
-          flex-wrap: wrap;
-          justify-content: center;
-          gap: 9px;
-        }
-
-        .voice-secondary {
-          padding: 9px 13px;
-          border: 1px solid #e0dafa;
-          border-radius: 9px;
-          background: white;
-          color: #6356cf;
-          font-family: inherit;
-          font-size: 11px;
-          font-weight: 750;
-          cursor: pointer;
-        }
-
-        .voice-or {
-          margin: 21px 0 13px;
-          color: #a1a5b5;
-          font-size: 9px;
-          font-weight: 800;
-          letter-spacing: 2px;
-        }
-
-        .upload-audio-button {
-          display: inline-flex;
-          align-items: center;
-          gap: 9px;
-          padding: 11px 14px;
-          border: 1px solid #e3e3ef;
-          border-radius: 10px;
-          background: white;
-          color: #5d6379;
-          font-family: inherit;
-          font-size: 11px;
-          font-weight: 750;
-          cursor: pointer;
-        }
-
-        .upload-audio-button:hover {
-          border-color: #c6bfff;
-          color: var(--capture-accent);
-        }
-
-        .details-divider {
-          margin-top: 29px;
-        }
-
-        .optional-heading {
-          margin-bottom: 19px;
-        }
-
-        .deadline-field {
-          margin-top: 19px;
-        }
-
-        .deadline-label-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 8px;
-          color: #4c5269;
-          font-size: 12px;
-          font-weight: 750;
-          letter-spacing: -0.1px;
-        }
-
-        .deadline-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 4px 10px;
-          border-radius: 999px;
-          font-size: 11px;
-          font-weight: 700;
-          line-height: 1.2;
-        }
-
-        .deadline-pill.scanning {
-          background: rgba(91, 92, 230, 0.12);
-          color: #5b5ce6;
-        }
-
-        .deadline-pill.ai-detected,
-        .deadline-pill.detected {
-          background: rgba(22, 163, 74, 0.12);
-          color: #15803d;
-        }
-
-        .deadline-pill.manual {
-          background: rgba(59, 130, 246, 0.12);
-          color: #1d4ed8;
-        }
-
-        .deadline-pill.review {
-          background: rgba(217, 119, 6, 0.14);
-          color: #b45309;
-        }
-
-        .deadline-pill.none {
-          background: #f1f5f9;
-          color: #64748b;
-        }
-
-        .mini-spinner {
-          width: 11px;
-          height: 11px;
-          border: 2px solid currentColor;
-          border-right-color: transparent;
-          border-radius: 50%;
-          animation: capture-spin 0.7s linear infinite;
-        }
-
-        .deadline-input-row {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-        }
-
-        .deadline-input-row input {
-          flex: 1;
-        }
-
-        .deadline-clear-button {
-          min-height: 45px;
-          padding: 0 14px;
-          border: 1px solid #e0e3ed;
-          border-radius: 11px;
-          background: #f8fafc;
-          color: #475569;
-          font-size: 12px;
-          font-weight: 700;
-          cursor: pointer;
-          transition: border-color 0.16s ease, color 0.16s ease;
-        }
-
-        .deadline-clear-button:hover {
-          border-color: #cbd5e1;
-          color: #0f172a;
-        }
-
-        .deadline-confirmed-card,
-        .deadline-candidates-box {
-          display: grid;
-          gap: 8px;
-          padding: 13px 14px;
-          border: 1px solid #ded9ff;
-          border-radius: 13px;
-          background: #f7f5ff;
-        }
-
-        .deadline-confirmed-top {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-
-        .deadline-confirmed-top strong {
-          color: #312e81;
-          font-size: 12px;
-          font-weight: 800;
-        }
-
-        .deadline-tz-tag {
-          padding: 3px 8px;
-          border-radius: 999px;
-          background: rgba(91, 92, 230, 0.12);
-          color: #5b5ce6;
-          font-size: 10px;
-          font-weight: 700;
-        }
-
-        .deadline-preview-datetime {
-          color: #1e293b;
-          font-size: 13px;
-          font-weight: 750;
-        }
-
-        .deadline-meta-grid {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 8px;
-          font-size: 11px;
-          color: #475569;
-        }
-
-        .deadline-type-chip {
-          padding: 2px 8px;
-          border-radius: 999px;
-          background: rgba(91, 92, 230, 0.12);
-          color: #4f46e5;
-          font-size: 10px;
-          font-weight: 750;
-          text-transform: capitalize;
-        }
-
-        .deadline-confidence-chip {
-          padding: 2px 8px;
-          border-radius: 999px;
-          background: rgba(22, 163, 74, 0.12);
-          color: #15803d;
-          font-size: 10px;
-          font-weight: 750;
-        }
-
-        .deadline-quote,
-        .deadline-reminder-note {
-          color: #64748b;
-          font-size: 11px;
-          line-height: 1.5;
-        }
-
-        .deadline-candidates-head strong {
-          color: #334155;
-          font-size: 12px;
-          font-weight: 750;
-        }
-
-        .deadline-candidates-list {
-          display: grid;
-          gap: 8px;
-        }
-
-        .deadline-candidate-card {
-          display: grid;
-          gap: 6px;
-          width: 100%;
-          padding: 11px 12px;
-          border: 1px solid #e2e8f0;
-          border-radius: 11px;
-          background: #ffffff;
-          text-align: left;
-          cursor: pointer;
-          transition: border-color 0.16s ease, box-shadow 0.16s ease;
-        }
-
-        .deadline-candidate-card:hover {
-          border-color: #8b5cf6;
-        }
-
-        .deadline-candidate-card.selected {
-          border-color: #6b5ce7;
-          box-shadow: 0 0 0 2px rgba(107, 92, 231, 0.14);
-        }
-
-        .candidate-top {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-          flex-wrap: wrap;
-        }
-
-        .candidate-top strong {
-          color: #1e293b;
-          font-size: 12px;
-          font-weight: 750;
-        }
-
-        .candidate-badges {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-        }
-
-        .candidate-date {
-          color: #334155;
-          font-size: 12px;
-          font-weight: 650;
-        }
-
-        .candidate-quote {
-          color: #64748b;
-          font-size: 11px;
-          line-height: 1.45;
-        }
-
-        .candidate-action {
-          color: #5b5ce6;
-          font-size: 11px;
-          font-weight: 750;
-        }
-
-        .deadline-empty-notice {
-          padding: 10px 12px;
-          border: 1px dashed #cbd5e1;
-          border-radius: 11px;
-          background: #f8fafc;
-          color: #64748b;
-          font-size: 11px;
-          line-height: 1.5;
-        }
-
-        .deadline-empty-notice.error {
-          border-color: rgba(220, 38, 38, 0.25);
-          background: rgba(220, 38, 38, 0.06);
-          color: #b91c1c;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-label-row {
-          color: #cbd5e1;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-pill.detected {
-          background: rgba(34, 197, 94, 0.16);
-          color: #4ade80;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-pill.scanning {
-          background: rgba(124, 117, 248, 0.18);
-          color: #c4bfff;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-pill.manual {
-          background: rgba(96, 165, 250, 0.16);
-          color: #93c5fd;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-pill.review {
-          background: rgba(251, 191, 36, 0.16);
-          color: #fbbf24;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-pill.none {
-          background: #1e293b;
-          color: #94a3b8;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-clear-button,
-        :global(html[data-theme="dark"]) .capture-page .deadline-empty-notice {
-          background: #111827;
-          border-color: rgba(148, 163, 184, 0.24);
-          color: #cbd5e1;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-confirmed-card,
-        :global(html[data-theme="dark"]) .capture-page .deadline-candidates-box {
-          background: rgba(124, 117, 248, 0.1);
-          border-color: rgba(124, 117, 248, 0.28);
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-confirmed-top strong,
-        :global(html[data-theme="dark"]) .capture-page .deadline-preview-datetime,
-        :global(html[data-theme="dark"]) .capture-page .deadline-candidates-head strong,
-        :global(html[data-theme="dark"]) .capture-page .candidate-top strong,
-        :global(html[data-theme="dark"]) .capture-page .candidate-date {
-          color: #f8fafc;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-candidate-card {
-          background: #111827;
-          border-color: rgba(148, 163, 184, 0.24);
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-candidate-card.selected {
-          border-color: #7c75f8;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-quote,
-        :global(html[data-theme="dark"]) .capture-page .deadline-reminder-note,
-        :global(html[data-theme="dark"]) .capture-page .deadline-meta-grid,
-        :global(html[data-theme="dark"]) .capture-page .candidate-quote {
-          color: #94a3b8;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-confidence-chip {
-          background: rgba(34, 197, 94, 0.16);
-          color: #4ade80;
-        }
-
-        :global(html[data-theme="dark"]) .capture-page .deadline-type-chip,
-        :global(html[data-theme="dark"]) .capture-page .deadline-tz-tag,
-        :global(html[data-theme="dark"]) .capture-page .candidate-action {
-          color: #c4bfff;
-        }
-
-        .tags-field {
-          margin-top: 19px;
-        }
-
-        .tags-list {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-        }
-
-        .tag-chip {
-          padding: 7px 10px;
-          border: 1px solid #e4dfff;
-          border-radius: 8px;
-          background: #f7f5ff;
-          color: #6758d5;
-          font-size: 11px;
-          font-weight: 700;
-        }
-
-        .important-toggle {
-          display: flex;
-          align-items: center;
-          gap: 11px;
-          margin-top: 21px;
-          padding: 14px;
-          border: 1px solid #e8e8f1;
-          border-radius: 12px;
-          background: #fcfcfe;
-          cursor: pointer;
-        }
-
-        .important-toggle input {
-          position: absolute;
-          width: 1px;
-          height: 1px;
-          opacity: 0;
-        }
-
-        .important-checkbox {
-          display: grid;
-          width: 32px;
-          height: 32px;
-          flex-shrink: 0;
-          place-items: center;
-          border-radius: 10px;
-          background: #fff3d9;
-          color: #c58a22;
-          font-size: 15px;
-          transition: all 0.2s ease;
-        }
-
-        .important-toggle input:checked + .important-checkbox {
-          background: #ffdf8c;
-          color: #80510a;
-        }
-
-        .important-toggle input:focus-visible + .important-checkbox {
-          outline: 3px solid rgba(107, 92, 231, 0.25);
-          outline-offset: 3px;
-        }
-
-        .important-copy {
-          display: grid;
-          gap: 4px;
-        }
-
-        .important-copy strong {
-          color: #42465c;
-          font-size: 12px;
-          font-weight: 800;
-        }
-
-        .important-copy small {
-          color: #9297a9;
-          font-size: 10px;
-        }
-
-        .status-message {
-          display: flex;
-          align-items: flex-start;
-          gap: 10px;
-          margin-top: 18px;
-          padding: 13px 14px;
-          border: 1px solid transparent;
-          border-radius: 12px;
-          font-size: 12px;
-          line-height: 1.7;
-          overflow-wrap: anywhere;
-        }
-
-        .status-icon {
-          display: grid;
-          width: 21px;
-          height: 21px;
-          flex-shrink: 0;
-          place-items: center;
-          border-radius: 50%;
-          background: rgba(255, 255, 255, 0.8);
-          font-size: 11px;
-          font-weight: 900;
-        }
-
-        .status-message.success {
-          border-color: #d5f0df;
-          background: #f0fbf5;
-          color: #18794e;
-        }
-
-        .status-message.error {
-          border-color: #f3d7d9;
-          background: #fff4f4;
-          color: #ae343f;
-        }
-
-        .save-actions {
-          display: flex;
-          flex-direction: column;
-          gap: 18px;
-          margin-top: 24px;
-          padding-top: 21px;
-          border-top: 1px solid #eceef4;
-        }
-
-        .save-note {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-        }
-
-        .save-note > span:first-child {
-          display: grid;
-          width: 34px;
-          height: 34px;
-          flex-shrink: 0;
-          place-items: center;
-          border: 1px solid #e1dcff;
-          border-radius: 10px;
-          background: #f3f0ff;
-          color: #6b5ce7;
-          font-size: 17px;
-        }
-
-        .save-note > span:last-child {
-          display: grid;
-          gap: 4px;
-        }
-
-        .save-note strong {
-          color: #4a4f65;
-          font-size: 11px;
-          font-weight: 800;
-        }
-
-        .save-note small {
-          color: #9297a9;
-          font-size: 10px;
-        }
-
-        .save-buttons {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-          gap: 11px;
-        }
-
-        .ai-button,
-        .save-button {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 9px;
-          min-height: 48px;
-          padding: 12px 14px;
-          border: 1px solid transparent;
-          border-radius: 12px;
-          font-family: inherit;
-          font-size: 12px;
-          font-weight: 800;
-          cursor: pointer;
-          transition:
-            transform 0.2s ease,
-            box-shadow 0.2s ease,
-            opacity 0.2s ease;
-        }
-
-        .ai-button {
-          border-color: #ded9ff;
-          background: #f3f0ff;
-          color: #6354d5;
-        }
-
-        .ai-button:hover:not(:disabled) {
-          transform: translateY(-1px);
-          box-shadow: 0 6px 16px rgba(107, 92, 231, 0.1);
-        }
-
-        .ai-sparkle {
-          font-size: 17px;
-        }
-
-        .save-button {
-          background: #6b5ce7;
-          color: white;
-          box-shadow: 0 5px 14px rgba(107, 92, 231, 0.17);
-        }
-
-        .save-button:hover:not(:disabled) {
-          transform: translateY(-1px);
-          box-shadow: 0 8px 20px rgba(107, 92, 231, 0.23);
-        }
-
-        .ai-button:disabled,
-        .save-button:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-          transform: none;
-        }
-
-        .button-spinner {
-          width: 15px;
-          height: 15px;
-          border: 2px solid currentColor;
-          border-right-color: transparent;
-          border-radius: 50%;
-          animation: capture-spin 0.7s linear infinite;
-        }
-
-        .capture-sidebar {
-          position: sticky;
-          top: 24px;
-          overflow: hidden;
-          padding: 25px;
-          border: 1px solid #292842;
-          border-radius: 21px;
-          background: linear-gradient(155deg, #24223b, #191929 85%);
-          color: white;
-        }
-
-        .sidebar-glow {
-          position: absolute;
-          top: -100px;
-          right: -110px;
-          width: 260px;
-          height: 260px;
-          border-radius: 50%;
-          background: rgba(128, 109, 255, 0.16);
-          filter: blur(4px);
-          pointer-events: none;
-        }
-
-        .sidebar-brand,
-        .sidebar-intro,
-        .sidebar-steps,
-        .sidebar-privacy,
-        .sidebar-bottom {
-          position: relative;
-          z-index: 1;
-        }
-
-        .sidebar-brand {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 9px;
-          color: #e8e6ff;
-          font-size: 10px;
-          font-weight: 850;
-          letter-spacing: 1.5px;
-        }
-          .sidebar-brand-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: -0.4px;
-}
-
-.sidebar-brand-name span:first-child {
-  color: #ffffff;
-}
-
-.sidebar-brand-name span:last-child {
-  color: #aa9aff;
-}
-
-        .sidebar-brand-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  background: #7048e8;
-  color: #ffffff;
-  font-size: 19px;
-  font-weight: 900;
-  letter-spacing: 0;
-  box-shadow: 0 5px 15px rgba(112, 72, 232, 0.3);
-}
-
-        .sidebar-version {
-          width: 100%;
-          margin-left: 40px;
-          margin-top: -5px;
-          color: #85839f;
-          font-size: 8px;
-          letter-spacing: 1.1px;
-        }
-
-        .sidebar-intro {
-          margin-top: 42px;
-        }
-
-        .sidebar-eyebrow {
-          color: #aaa0ff;
-          font-size: 9px;
-          font-weight: 850;
-          letter-spacing: 1.7px;
-        }
-
-        .sidebar-intro h2 {
-          margin: 14px 0 14px;
-          color: #fff;
-          font-size: 31px;
-          font-weight: 800;
-          line-height: 1.12;
-          letter-spacing: -1.5px;
-        }
-
-        .sidebar-intro h2 em {
-          color: #aaa0ff;
-          font-style: normal;
-        }
-
-        .sidebar-intro p {
-          margin: 0;
-          color: #aaa9c0;
-          font-size: 12px;
-          line-height: 1.85;
-        }
-
-        .sidebar-steps {
-          display: grid;
-          gap: 23px;
-          margin-top: 35px;
-        }
-
-        .sidebar-step {
-          display: flex;
-          align-items: flex-start;
-          gap: 12px;
-        }
-
-        .sidebar-step-icon {
-          display: grid;
-          width: 32px;
-          height: 32px;
-          flex-shrink: 0;
-          place-items: center;
-          border: 1px solid rgba(173, 161, 255, 0.18);
-          border-radius: 10px;
-          background: rgba(141, 123, 255, 0.09);
-          color: #b6adff;
-          font-size: 10px;
-          font-weight: 850;
-        }
-
-        .sidebar-step > div {
-          min-width: 0;
-          padding-top: 2px;
-        }
-
-        .sidebar-step strong {
-          color: #f0effa;
-          font-size: 11px;
-          font-weight: 800;
-        }
-
-        .sidebar-step p {
-          margin: 5px 0 0;
-          color: #9a99b0;
-          font-size: 10px;
-          line-height: 1.7;
-        }
-
-        .sidebar-privacy {
-          display: flex;
-          align-items: flex-start;
-          gap: 10px;
-          margin-top: 34px;
-          padding: 14px 12px;
-          border: 1px solid rgba(255, 255, 255, 0.09);
-          border-radius: 13px;
-          background: rgba(255, 255, 255, 0.035);
-        }
-
-        .privacy-icon {
-          color: #9de0be;
-          font-size: 18px;
-        }
-
-        .sidebar-privacy strong {
-          color: #e8e7f4;
-          font-size: 10px;
-          font-weight: 800;
-        }
-
-        .sidebar-privacy p {
-          margin: 5px 0 0;
-          color: #a09fb5;
-          font-size: 9px;
-          line-height: 1.75;
-        }
-
-        .sidebar-bottom {
-          display: flex;
-          align-items: center;
-          gap: 9px;
-          margin-top: 27px;
-          padding-top: 18px;
-          border-top: 1px solid rgba(255, 255, 255, 0.09);
-          color: #9998b0;
-          font-size: 8px;
-          font-weight: 800;
-          letter-spacing: 1.1px;
-        }
-
-        .sidebar-bottom-dot {
-          width: 6px;
-          height: 6px;
-          background: #7fdfb1;
-          box-shadow: none;
-        }
-
-        .capture-footer {
-          display: flex;
-          align-items: center;
-          gap: 18px;
-          margin-top: 26px;
-          padding: 20px 2px 0;
-          border-top: 1px solid #e5e8f0;
-          color: #9197a8;
-          font-size: 10px;
-        }
-
-        .capture-footer > span:first-child {
-          color: #5b6177;
-          font-weight: 850;
-        }
-
-        .capture-footer button {
-          margin-left: auto;
-          border: none;
-          background: transparent;
-          color: #6b5ce7;
-          font-family: inherit;
-          font-size: 10px;
-          font-weight: 800;
-          cursor: pointer;
-        }
-
-        @keyframes capture-spin {
-          to {
-            transform: rotate(360deg);
-          }
-        }
-
-        @keyframes voice-pulse {
-          0% {
-            box-shadow: 0 0 0 0 rgba(214, 71, 85, 0.15);
-          }
-
-          70% {
-            box-shadow: 0 0 0 11px rgba(214, 71, 85, 0);
-          }
-
-          100% {
-            box-shadow: 0 0 0 0 rgba(214, 71, 85, 0);
-          }
-        }
-
-        @media (max-width: 1050px) {
-          .capture-layout {
-            grid-template-columns: minmax(0, 1fr) 285px;
-            gap: 16px;
-          }
-
-          .capture-panel {
-            padding: 23px;
-          }
-
-          .capture-sidebar {
-            padding: 21px;
-          }
-
-          .capture-options {
-            grid-template-columns: minmax(0, 1fr);
-          }
-        }
-
-        @media (max-width: 820px) {
-          .capture-layout {
-            grid-template-columns: minmax(0, 1fr);
-          }
-
-          .capture-sidebar {
-            position: relative;
-            top: auto;
-          }
-
-          .sidebar-intro {
-            margin-top: 28px;
-          }
-
-          .sidebar-intro h2 {
-            font-size: 28px;
-          }
-
-          .sidebar-steps {
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 14px;
-          }
-
-          .sidebar-step {
-            flex-direction: column;
-          }
-
-          .sidebar-privacy {
-            margin-top: 25px;
-          }
-        }
-
-        @media (max-width: 600px) {
-          .capture-page {
-            padding: 25px 14px 20px;
-          }
-
-          .capture-header {
-            flex-direction: column;
-            gap: 20px;
-            margin-bottom: 24px;
-          }
-
-          .capture-heading-copy h1 {
-            font-size: clamp(34px, 9vw, 43px);
-            letter-spacing: -1.9px;
-          }
-
-          .capture-heading-copy > p {
-            font-size: 13px;
-          }
-
-          .header-actions {
-            width: 100%;
-            flex-direction: row;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-          }
-
-          .private-badge {
-            font-size: 10px;
-          }
-
-          .capture-panel {
-            padding: 19px 15px;
-            border-radius: 17px;
-          }
-
-          .panel-topline {
-            align-items: flex-start;
-          }
-
-          .panel-topline h2 {
-            font-size: 14px;
-          }
-
-          .step-caption,
-          .optional-label {
-            padding-top: 7px;
-            font-size: 8px;
-          }
-
-          .capture-options {
-            grid-template-columns: minmax(0, 1fr);
-          }
-
-          .capture-option {
-            padding: 12px;
-          }
-
-          .form-grid {
-            grid-template-columns: minmax(0, 1fr);
-            gap: 15px;
-          }
-
-          .field.full,
-          .field.block {
-            grid-column: auto;
-          }
-
-          .dropzone {
-            min-height: 175px;
-            padding: 18px 12px;
-          }
-
-          .voice-card {
-            padding: 25px 15px;
-          }
-
-          .details-divider {
-            margin-top: 24px;
-          }
-
-          .save-buttons {
-            grid-template-columns: minmax(0, 1fr);
-          }
-
-          .ai-button,
-          .save-button {
-            min-height: 48px;
-          }
-
-          .capture-sidebar {
-            padding: 22px 19px;
-          }
-
-          .sidebar-steps {
-            grid-template-columns: minmax(0, 1fr);
-            gap: 18px;
-          }
-
-          .sidebar-step {
-            flex-direction: row;
-          }
-
-          .capture-footer {
-            align-items: flex-start;
-            flex-direction: column;
-            gap: 10px;
-          }
-
-          .capture-footer button {
-            margin-left: 0;
-          }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .capture-page *,
-          .capture-page *::before,
-          .capture-page *::after {
-            animation-duration: 0.01ms !important;
-            animation-iteration-count: 1 !important;
-            scroll-behavior: auto !important;
-            transition-duration: 0.01ms !important;
-          }
-        }
-      `}</style>
+      </section>
     </main>
   );
 }
-

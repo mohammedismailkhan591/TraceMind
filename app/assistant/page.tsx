@@ -169,7 +169,10 @@ export default function AssistantPage() {
     <main className={`${styles.page} tm-assistant`}>
       <div className={`${styles.workspace} ${collapsed ? styles.sidebarCollapsed : ""}`}>
         <aside className={`${styles.history} ${historyOpen ? styles.historyOpen : ""}`} aria-label="Conversation history">
-          <div className={styles.historyBrand}><span className={styles.assistantMark}><AssistantIcon /></span><span>TraceMind <b>AI</b></span></div>
+          <div className={styles.historyBrand}>
+            <span className={styles.assistantMark}><AssistantIcon /></span>
+            <span>TraceMind <b>AI</b></span>
+          </div>
           <button type="button" className={styles.newChatButton} onClick={startNewConversation} disabled={sending}><PlusIcon /><span>New conversation</span></button>
           <label className={styles.searchBox}><SearchIcon /><input value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder="Search conversations" aria-label="Search conversations" /></label>
           <div className={styles.historyList}>

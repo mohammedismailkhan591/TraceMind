@@ -13,10 +13,10 @@ export default function Logo({ variant = "full", className = "" }: LogoProps) {
       <span className="logo-mark" data-logo-part="mark" aria-hidden="true">
         {/* Use the uploaded brand image itself, preserving its native proportions. */}
         <img
-          src="/tracemind-brain-logo.webp"
+          src="/tracemind-ai-head.webp"
           alt=""
-          width={512}
-          height={512}
+          width={720}
+          height={474}
           decoding="async"
           fetchPriority="high"
         />

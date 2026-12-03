@@ -1049,6 +1049,83 @@ export default function MemoriesPage() {
           --tm-warning: #b45309;
         }
 
+        html[data-theme="dark"] {
+          --tm-bg: #0b1120;
+          --tm-surface: #151f32;
+          --tm-text: #f1f5f9;
+          --tm-muted: #94a3b8;
+          --tm-soft: #1a253a;
+          --tm-line: rgba(255,255,255,.1);
+          --tm-blue: #7c75f8;
+          --tm-blue-soft: rgba(124,117,248,.14);
+          --tm-danger: #ef4444;
+          --tm-success: #22c55e;
+          --tm-warning: #fbbf24;
+        }
+
+        html[data-theme="dark"] .search-symbol { color: #94a3b8; }
+        html[data-theme="dark"] .memory-search input::placeholder { color: #94a3b8; }
+        html[data-theme="dark"] .clear-search { color: #94a3b8; }
+        html[data-theme="dark"] .search-hint { color: #94a3b8; }
+        html[data-theme="dark"] .filter-tab { color: #94a3b8; }
+        html[data-theme="dark"] .filter-controls select { color: #cbd5e1; }
+        html[data-theme="dark"] .filter-controls select:focus {
+          border-color: rgba(124,117,248,.6);
+          box-shadow: 0 0 0 3px rgba(124,117,248,.2);
+        }
+        html[data-theme="dark"] .memory-card:hover {
+          border-color: rgba(255,255,255,.15);
+          box-shadow: 0 14px 35px rgba(0,0,0,.2);
+        }
+        html[data-theme="dark"] .source-label {
+          background: rgba(255,255,255,.05);
+          color: #94a3b8;
+        }
+        html[data-theme="dark"] .favorite-button { color: #94a3b8; }
+        html[data-theme="dark"] .favorite-button:hover {
+          background: rgba(255,255,255,.05);
+          color: #cbd5e1;
+        }
+        html[data-theme="dark"] .favorite-button.active { color: #fbbf24; }
+        html[data-theme="dark"] .memory-avatar { background: rgba(124,117,248,.15); }
+        html[data-theme="dark"] .memory-card-content h2 { color: #f1f5f9; }
+        html[data-theme="dark"] .memory-card-content p { color: #94a3b8; }
+        html[data-theme="dark"] .category-label {
+          background: rgba(255,255,255,.05);
+          color: #94a3b8;
+        }
+        html[data-theme="dark"] .deadline-label {
+          background: rgba(255,255,255,.05);
+          color: #94a3b8;
+        }
+        html[data-theme="dark"] .deadline-label.urgent { color: #f87171; background: rgba(239,68,68,.12); }
+        html[data-theme="dark"] .deadline-label.soon { background: rgba(251,191,36,.12); }
+        html[data-theme="dark"] .deadline-label.expired { color: #fca5a5; background: rgba(239,68,68,.12); }
+        html[data-theme="dark"] .card-bottom {
+          border-top: 1px solid rgba(255,255,255,.08);
+          color: #94a3b8;
+        }
+        html[data-theme="dark"] .delete-button { color: #94a3b8; }
+        html[data-theme="dark"] .empty-state {
+          background: #151f32;
+          border: 1px dashed rgba(255,255,255,.08);
+        }
+        html[data-theme="dark"] .empty-mark { background: rgba(124,117,248,.15); }
+        html[data-theme="dark"] .skeleton-line { background: rgba(255,255,255,.06); }
+        html[data-theme="dark"] .skeleton-footer { background: rgba(255,255,255,.06); }
+        html[data-theme="dark"] .error-box {
+          background: rgba(239,68,68,.08);
+          border: 1px solid rgba(239,68,68,.2);
+        }
+        html[data-theme="dark"] .error-box strong { color: #fca5a5; }
+        html[data-theme="dark"] .error-box span { color: #fca5a5; }
+        html[data-theme="dark"] .error-box button { background: #dc2626; }
+        html[data-theme="dark"] .action-error {
+          background: rgba(251,191,36,.08);
+          border: 1px solid rgba(251,191,36,.2);
+          color: #fbbf24;
+        }
+
         * {
           box-sizing: border-box;
         }

@@ -12,6 +12,25 @@ const AUTH_AND_UTILITY_PATHS = [
   "/auth",
 ];
 
+const STARTUP_SEEN_KEY = "tracemind-startup-seen";
+
+function markStartupSeen() {
+  try {
+    sessionStorage.setItem(STARTUP_SEEN_KEY, "1");
+  } catch {
+    // sessionStorage may be unavailable (private mode); the animation still
+    // runs for this page load without persisting.
+  }
+}
+
+function hasSeenStartup() {
+  try {
+    return sessionStorage.getItem(STARTUP_SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export default function StartupIntro({ children }: { children: ReactNode }) {
   const [visible, setVisible] = useState(true);
   const [exiting, setExiting] = useState(false);
@@ -22,11 +41,13 @@ export default function StartupIntro({ children }: { children: ReactNode }) {
       pathname === path || pathname.startsWith(`${path}/`)
     );
 
-    if (isUtilityPage) {
+    // Skip the intro on utility/auth pages and on every subsequent page load
+    // within the same browser session (refresh, navigation, re-renders).
+    if (isUtilityPage || hasSeenStartup()) {
       setVisible(false);
       setExiting(false);
       delete document.documentElement.dataset.tmSplash;
-      delete document.documentElement.dataset.tmSplashSkip;
+      document.documentElement.dataset.tmSplashSkip = "true";
       return;
     }
 
@@ -34,8 +55,12 @@ export default function StartupIntro({ children }: { children: ReactNode }) {
     const exitAt = reducedMotion ? 80 : 1850;
     const removeAt = reducedMotion ? 180 : 2300;
 
+    // Persist immediately so a refresh during the animation never replays it.
+    markStartupSeen();
+
     setVisible(true);
     setExiting(false);
+    delete document.documentElement.dataset.tmSplashSkip;
     document.documentElement.dataset.tmSplash = "active";
 
     const exitTimer = window.setTimeout(() => setExiting(true), exitAt);

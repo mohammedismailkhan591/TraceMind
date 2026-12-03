@@ -200,6 +200,44 @@ html[data-tm-splash-skip="true"] .tm-startup-intro { display: none; }
   --nav-hover-bg:rgba(255,255,255,.04);
 }
 
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --background:#0b1120;
+  --background-strong:#090c16;
+  --foreground:#f1f5f9;
+  --muted:#94a3b8;
+  --muted-strong:#cbd5e1;
+  --border:rgba(255,255,255,.08);
+  --card:#151f32;
+  --surface-subtle:#111827;
+  --surface-soft:#1a253a;
+  --brand:#7c75f8;
+  --brand-hover:#6b60e8;
+  --brand-soft:rgba(124,117,248,.14);
+  --brand-strong:#6b60e8;
+  --ai-accent:#8b5cf6;
+  --success:#22c55e;
+  --warning:#fbbf24;
+  --danger:#ef4444;
+  --shadow-sm:0 10px 26px rgba(0,0,0,.18);
+  --shadow-md:0 18px 42px rgba(0,0,0,.28);
+  --page-bg:var(--background);
+  --sidebar-bg:#090c16;
+  --card-bg:var(--card);
+  --surface-bg:var(--surface-subtle);
+  --surface-soft-bg:var(--surface-soft);
+  --text-primary:var(--foreground);
+  --text-secondary:var(--muted);
+  --text-muted:var(--muted-strong);
+  --border-color:var(--border);
+  --input-bg:#151f32;
+  --input-bg-light:rgba(21,31,50,.92);
+  --input-border:rgba(255,255,255,.08);
+  --hover-bg:rgba(255,255,255,.04);
+  --nav-active-bg:rgba(124,117,248,.14);
+  --nav-hover-bg:rgba(255,255,255,.04);
+}
+
 * { box-sizing:border-box; }
 html,body { margin:0; padding:0; min-height:100%; }
 html { background:var(--background); scroll-behavior:smooth; }
@@ -330,6 +368,144 @@ svg { flex-shrink:0; }
 .verify-email-page svg { width:24px; height:24px; }
 .verify-email-page .verify-illustration svg { width:48px; height:48px; }
 
+html[data-theme="dark"] .auth-page {
+  background:
+    radial-gradient(circle at 20% 15%,rgba(124,117,248,.12),transparent 25%),
+    linear-gradient(135deg,#0b1120 0%,#090c16 40%,#0a0c18 100%);
+}
+
+html[data-theme="dark"] .auth-visual {
+  background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01));
+  border-right:1px solid rgba(255,255,255,.06);
+}
+
+html[data-theme="dark"] .auth-visual h1 { color:#f1f5f9; }
+html[data-theme="dark"] .auth-visual p { color:#94a3b8; }
+
+html[data-theme="dark"] .auth-points div {
+  border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.06);
+  color:#cbd5e1;
+  box-shadow:0 8px 18px rgba(0,0,0,.15);
+}
+
+html[data-theme="dark"] .auth-card {
+  background:rgba(21,31,50,.66);
+  backdrop-filter:blur(12px);
+}
+
+html[data-theme="dark"] .auth-form {
+  background:rgba(21,31,50,.9);
+  border:1px solid rgba(255,255,255,.08);
+  box-shadow:0 28px 64px rgba(0,0,0,.2);
+}
+
+html[data-theme="dark"] .auth-form h1 { color:#f1f5f9; }
+html[data-theme="dark"] .muted { color:#94a3b8; }
+
+html[data-theme="dark"] .google-btn,.html[data-theme="dark"] .input {
+  border:1px solid rgba(255,255,255,.12);
+}
+
+html[data-theme="dark"] .google-btn {
+  background:#151f32;
+  color:#f1f5f9;
+  box-shadow:0 8px 18px rgba(0,0,0,.15);
+}
+
+html[data-theme="dark"] .google-btn:hover {
+  background:#1a253a;
+  border-color:rgba(124,117,248,.3);
+}
+
+html[data-theme="dark"] .divider { color:#94a3b8; }
+
+html[data-theme="dark"] .divider::before { background:rgba(255,255,255,.08); }
+html[data-theme="dark"] .divider span { background:rgba(21,31,50,.9); }
+
+html[data-theme="dark"] .label { color:#cbd5e1; }
+
+html[data-theme="dark"] .input {
+  background:rgba(21,31,50,.92);
+  color:#f1f5f9;
+}
+
+html[data-theme="dark"] .input:focus {
+  border-color:rgba(124,117,248,.6);
+  background:#151f32;
+  box-shadow:0 0 0 4px rgba(124,117,248,.12);
+}
+
+html[data-theme="dark"] .auth-link { color:#7c75f8; }
+
+html[data-theme="dark"] .primary-btn {
+  box-shadow:0 14px 28px rgba(124,117,248,.25);
+}
+
+html[data-theme="dark"] .auth-message {
+  border:1px solid rgba(124,117,248,.18);
+  background:rgba(124,117,248,.08);
+  color:#c7bdfe;
+}
+
+html[data-theme="dark"] ::-webkit-scrollbar-thumb { background:#5b637a; }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background:#7c839a; }
+
 html[data-tm-splash="active"] nextjs-portal { display: none !important; }
 html[data-tm-splash="active"] [data-nextjs-toast],
 html[data-tm-splash="active"] [data-next-badge-root] { display: none !important; }
+
+/* =========================================
+   TraceMind AI-inspired authentication visual
+   Shared by login, signup and forgot-password.
+   ========================================= */
+.auth-visual { isolation: isolate; }
+.auth-visual::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(124, 117, 248, 0.18), transparent 44%),
+    radial-gradient(circle at 82% 82%, rgba(32, 184, 255, 0.14), transparent 42%),
+    radial-gradient(circle at 16% 78%, rgba(91, 92, 230, 0.12), transparent 40%);
+}
+.auth-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image: radial-gradient(rgba(124, 117, 248, 0.55) 1px, transparent 1px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 62% at 50% 44%, black 28%, transparent 76%);
+  mask-image: radial-gradient(ellipse 72% 62% at 50% 44%, black 28%, transparent 76%);
+}
+.auth-visual > * { position: relative; z-index: 1; }
+html[data-theme="dark"] .auth-visual::before {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(124, 117, 248, 0.22), transparent 46%),
+    radial-gradient(circle at 82% 82%, rgba(32, 184, 255, 0.16), transparent 44%),
+    radial-gradient(circle at 16% 78%, rgba(107, 96, 232, 0.16), transparent 42%);
+}
+html[data-theme="dark"] .auth-visual::after {
+  background-image: radial-gradient(rgba(124, 117, 248, 0.5) 1px, transparent 1px);
+  opacity: 0.4;
+}
+
+/* Reset-password uses its own full-screen layout; add the same neural grid. */
+.reset-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background-image: radial-gradient(rgba(124, 117, 248, 0.45) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 62% 54% at 50% 40%, black 26%, transparent 76%);
+  mask-image: radial-gradient(ellipse 62% 54% at 50% 40%, black 26%, transparent 76%);
+}
+.reset-page > .layout { position: relative; z-index: 1; }

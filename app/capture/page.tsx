@@ -16,6 +16,7 @@ import {
   extractSmartDeadlines,
   isoToDateTimeLocalInZone,
   normalizeTimeZone,
+  type DeadlineType,
   type ExtractedDeadline,
 } from "../../lib/ai-analysis";
 import { buildDeadlineReminderSchedule } from "../../lib/deadline-reminders.js";
@@ -144,6 +145,15 @@ export default function CapturePage() {
   const [summary, setSummary] = useState("");
   const [deadline, setDeadline] = useState("");
   const [aiTags, setAiTags] = useState<string[]>([]);
+  const [aiActionItems, setAiActionItems] = useState<string[]>([]);
+  const [aiIsOpportunity, setAiIsOpportunity] = useState(false);
+  const [aiOpportunityOrganization, setAiOpportunityOrganization] = useState<string | null>(null);
+  const [aiOpportunityEligibility, setAiOpportunityEligibility] = useState<string | null>(null);
+  const [aiOpportunityUrl, setAiOpportunityUrl] = useState<string | null>(null);
+  const [aiIsAchievement, setAiIsAchievement] = useState(false);
+  const [aiAchievementOrganization, setAiAchievementOrganization] = useState<string | null>(null);
+  const [aiAchievedAt, setAiAchievedAt] = useState<string | null>(null);
+  const [aiAchievementCategory, setAiAchievementCategory] = useState<string | null>(null);
   const [isImportant, setIsImportant] = useState(false);
 
   const [file, setFile] = useState<File | null>(null);
@@ -383,6 +393,15 @@ export default function CapturePage() {
     setSummary("");
     setDeadline("");
     setAiTags([]);
+    setAiActionItems([]);
+    setAiIsOpportunity(false);
+    setAiOpportunityOrganization(null);
+    setAiOpportunityEligibility(null);
+    setAiOpportunityUrl(null);
+    setAiIsAchievement(false);
+    setAiAchievementOrganization(null);
+    setAiAchievedAt(null);
+    setAiAchievementCategory(null);
     setIsImportant(false);
     resetStatus();
 
@@ -995,6 +1014,345 @@ export default function CapturePage() {
     }
   }
 
+  /* =========================
+     AUTOMATIC WORKSPACE ORGANIZATION
+     Pushes an analyzed memory into Calendar, Action Items, Opportunities and
+     Achievements based on genuine AI-detected signals.
+     ========================= */
+
+  const EVENT_CATEGORY_BY_DEADLINE_TYPE: Record<
+    DeadlineType,
+    "Personal" | "Education" | "Career" | "Hackathons" | "Events" | "Deadlines"
+  > = {
+    registration: "Education",
+    application: "Career",
+    submission: "Education",
+    examination: "Education",
+    interview: "Career",
+    payment: "Personal",
+    renewal: "Personal",
+    event: "Events",
+    other: "Personal",
+  };
+
+  const ACTION_ITEM_CATEGORY_BY_DEADLINE_TYPE: Record<
+    DeadlineType,
+    string
+  > = {
+    registration: "Registration",
+    application: "Application",
+    submission: "Submission",
+    examination: "Examination",
+    interview: "Interview",
+    payment: "Payment",
+    renewal: "Renewal",
+    event: "Event",
+    other: "Task",
+  };
+
+  const OPPORTUNITY_CATEGORY_BY_MEMORY_CATEGORY: Record<
+    string,
+    | "Scholarships"
+    | "Internships"
+    | "Jobs"
+    | "Hackathons"
+    | "Competitions"
+    | "Courses"
+    | "Events"
+  > = {
+    Tech: "Jobs",
+    Hackathons: "Hackathons",
+    Jobs: "Jobs",
+    Courses: "Courses",
+    Events: "Events",
+    Articles: "Events",
+    Scholarships: "Scholarships",
+  };
+
+  function isFutureDeadline(deadlineISO: string): boolean {
+    const time = new Date(deadlineISO).getTime();
+    return Number.isFinite(time) && time > Date.now();
+  }
+
+  async function existingRecordCount(
+    table: "calendar_events" | "action_items" | "opportunities" | "achievements",
+    memoryId: string
+  ): Promise<number> {
+    const { count, error } = await supabase
+      .from(table)
+      .select("id", { count: "exact", head: true })
+      .eq("memory_id", memoryId);
+
+    if (error) {
+      console.error(`Duplicate check failed for ${table}:`, error.message);
+      return 0;
+    }
+    return count ?? 0;
+  }
+
+  async function safeInsert(
+    errors: string[],
+    label: string,
+    fn: () => unknown
+  ): Promise<boolean> {
+    try {
+      const result = await fn();
+      const { error } = result as { error: unknown };
+      if (error) {
+        errors.push(
+          `${label}: ${error instanceof Error ? error.message : String(error)}`
+        );
+        return false;
+      }
+      return true;
+    } catch (err) {
+      errors.push(
+        `${label}: ${err instanceof Error ? err.message : String(err)}`
+      );
+      return false;
+    }
+  }
+
+  async function autoOrganizeMemory(
+    uid: string,
+    memoryId: string,
+    analysis: {
+      title: string;
+      category: string;
+      summary: string | null;
+      actionItems: string[];
+      deadlines: ExtractedDeadline[];
+      isImportant: boolean;
+      sourceType: string;
+      sourceUrl: string | null;
+      isOpportunity: boolean;
+      opportunityOrganization: string | null;
+      opportunityEligibility: string | null;
+      opportunityUrl: string | null;
+      isAchievement: boolean;
+      achievementOrganization: string | null;
+      achievedAt: string | null;
+      achievementCategory: string | null;
+    }
+  ): Promise<{ created: string[]; errors: string[] }> {
+    const {
+      title,
+      category,
+      summary,
+      actionItems,
+      deadlines,
+      isImportant,
+      sourceType,
+      sourceUrl,
+      isOpportunity,
+      opportunityOrganization,
+      opportunityEligibility,
+      opportunityUrl,
+      isAchievement,
+      achievementOrganization,
+      achievedAt,
+      achievementCategory,
+    } = analysis;
+    const created: string[] = [];
+    const errors: string[] = [];
+    const summaryText = summary && summary.trim() ? summary.trim() : null;
+    const safeTitle = title.trim().slice(0, 180);
+
+    const createdCalendarKeys = new Set<string>();
+    const createdActionKeys = new Set<string>();
+    const createdOpportunity = false;
+    const createdAchievement = false;
+
+    // Separate deadlines by type.
+    const eventDeadlines = deadlines.filter((d) => d.deadlineType === "event" && d.isConfirmed);
+    const applicationDeadlines = deadlines.filter((d) => d.deadlineType === "application" && d.isConfirmed);
+    const taskDeadlines = deadlines.filter(
+      (d) =>
+        d.deadlineType !== "event" &&
+        d.deadlineType !== "application" &&
+        d.isConfirmed
+    );
+
+    // 1. Calendar events: ONLY actual events (deadlineType === "event").
+    for (const deadline of eventDeadlines) {
+      if (!isFutureDeadline(deadline.deadlineISO)) continue;
+
+      const calendarKey = `calendar:${deadline.deadlineISO}:${deadline.eventName}`;
+      if (createdCalendarKeys.has(calendarKey)) continue;
+
+      const inserted = await safeInsert(
+        errors,
+        "calendar_event",
+        () =>
+          supabase.from("calendar_events").insert({
+            user_id: uid,
+            memory_id: memoryId,
+            title: deadline.eventName.trim().slice(0, 160) || safeTitle,
+            description: summaryText,
+            starts_at: deadline.deadlineISO,
+            ends_at: null,
+            category: EVENT_CATEGORY_BY_DEADLINE_TYPE[deadline.deadlineType] ?? "Personal",
+            all_day: !deadline.hasExplicitTime,
+            reminder_minutes: 60,
+          })
+      );
+
+      if (inserted) {
+        created.push("calendar_event");
+        createdCalendarKeys.add(calendarKey);
+      }
+    }
+
+    // 2. Action items from AI-detected action items.
+    // Assign the primary task deadline as due_at when available.
+    const primaryTaskDeadline =
+      taskDeadlines.length > 0 ? taskDeadlines[0] : null;
+
+    for (const actionItem of actionItems) {
+      if (!actionItem.trim()) continue;
+
+      const actionKey = `action:ai:${actionItem.trim()}`;
+      if (createdActionKeys.has(actionKey)) continue;
+
+      const inserted = await safeInsert(
+        errors,
+        "action_item",
+        () =>
+          supabase.from("action_items").insert({
+            user_id: uid,
+            memory_id: memoryId,
+            title: actionItem.trim().slice(0, 160),
+            description: summaryText,
+            status: "Pending",
+            priority: isImportant ? "High" : "Medium",
+            category: category === "Other" ? "General" : category,
+            due_at: primaryTaskDeadline?.deadlineISO ?? null,
+          })
+      );
+
+      if (inserted) {
+        created.push("action_item");
+        createdActionKeys.add(actionKey);
+      }
+    }
+
+    // 3. Application tasks: application deadlines become action items (reminders already handled by syncMemoryReminders).
+    for (const deadline of applicationDeadlines) {
+      const actionKey = `action:app:${deadline.deadlineISO}`;
+      if (createdActionKeys.has(actionKey)) continue;
+
+      const inserted = await safeInsert(
+        errors,
+        "application_task",
+        () =>
+          supabase.from("action_items").insert({
+            user_id: uid,
+            memory_id: memoryId,
+            title: (deadline.eventName || "Application deadline").trim().slice(0, 160),
+            description: summaryText,
+            status: "Pending",
+            priority: isImportant ? "High" : "Medium",
+            category: ACTION_ITEM_CATEGORY_BY_DEADLINE_TYPE[deadline.deadlineType],
+            due_at: deadline.deadlineISO,
+          })
+      );
+
+      if (inserted) {
+        created.push("action_item");
+        createdActionKeys.add(actionKey);
+      }
+    }
+
+    // 4. Task deadlines: submission, examination, interview, registration, payment, renewal, other.
+    for (const deadline of taskDeadlines) {
+      const actionKey = `action:task:${deadline.deadlineISO}`;
+      if (createdActionKeys.has(actionKey)) continue;
+
+      const inserted = await safeInsert(
+        errors,
+        "task_deadline",
+        () =>
+          supabase.from("action_items").insert({
+            user_id: uid,
+            memory_id: memoryId,
+            title: deadline.eventName.trim().slice(0, 160) || safeTitle,
+            description: summaryText,
+            status: "Pending",
+            priority: isImportant ? "High" : "Medium",
+            category: ACTION_ITEM_CATEGORY_BY_DEADLINE_TYPE[deadline.deadlineType],
+            due_at: deadline.deadlineISO,
+          })
+      );
+
+      if (inserted) {
+        created.push("action_item");
+        createdActionKeys.add(actionKey);
+      }
+    }
+
+    // 5. Opportunities: ONLY when AI confirms isOpportunity.
+    if (isOpportunity && !createdOpportunity) {
+      const opportunityCategory =
+        OPPORTUNITY_CATEGORY_BY_MEMORY_CATEGORY[category] ?? "Events";
+
+      const inserted = await safeInsert(
+        errors,
+        "opportunity",
+        () =>
+          supabase.from("opportunities").insert({
+            user_id: uid,
+            memory_id: memoryId,
+            title: safeTitle,
+            organization: opportunityOrganization ?? null,
+            description: summaryText,
+            source_url:
+              opportunityUrl ?? (sourceType === "link" ? sourceUrl : null),
+            category: opportunityCategory,
+            status: "Interested",
+            priority: isImportant ? "High" : "Medium",
+            deadline:
+              applicationDeadlines[0]?.deadlineISO ??
+              taskDeadlines[0]?.deadlineISO ??
+              null,
+            personal_notes: opportunityEligibility ?? null,
+            is_favorite: isImportant,
+          })
+      );
+
+      if (inserted) {
+        created.push("opportunity");
+      }
+    }
+
+    // 6. Achievements: ONLY when AI confirms isAchievement with a past achieved_at date.
+    if (isAchievement && achievedAt && !createdAchievement) {
+      const achievedDate = new Date(achievedAt);
+      if (!Number.isNaN(achievedDate.getTime()) && achievedDate <= new Date()) {
+        const inserted = await safeInsert(
+          errors,
+          "achievement",
+          () =>
+            supabase.from("achievements").insert({
+              user_id: uid,
+              memory_id: memoryId,
+              title: safeTitle,
+              description: summaryText,
+              organization: achievementOrganization ?? null,
+              achieved_at: achievedAt,
+              category: achievementCategory,
+              attachment_url: null,
+            })
+        );
+
+        if (inserted) {
+          created.push("achievement");
+        }
+      }
+    }
+
+    return { created, errors };
+  }
+
   async function analyzeWithAI() {
     if (aiLoading || loading) return;
 
@@ -1093,8 +1451,53 @@ export default function CapturePage() {
         );
       }
 
+      if (Array.isArray(result.actionItems)) {
+        setAiActionItems(
+          result.actionItems
+            .filter(
+              (item: unknown): item is string =>
+                typeof item === "string" && item.trim().length > 0
+            )
+            .map((item: string) => item.trim().slice(0, 500))
+            .slice(0, 15)
+        );
+      }
+
       if (typeof result.isImportant === "boolean") {
         setIsImportant(result.isImportant);
+      }
+
+      if (typeof result.isOpportunity === "boolean") {
+        setAiIsOpportunity(result.isOpportunity);
+      }
+      if (typeof result.opportunityOrganization === "string") {
+        setAiOpportunityOrganization(result.opportunityOrganization.trim().slice(0, 200) || null);
+      }
+      if (typeof result.opportunityEligibility === "string") {
+        setAiOpportunityEligibility(result.opportunityEligibility.trim().slice(0, 1000) || null);
+      }
+      if (
+        typeof result.opportunityUrl === "string" &&
+        /^https?:\/\/\S+$/i.test(result.opportunityUrl.trim())
+      ) {
+        setAiOpportunityUrl(result.opportunityUrl.trim());
+      }
+
+      if (typeof result.isAchievement === "boolean") {
+        setAiIsAchievement(result.isAchievement);
+      }
+      if (typeof result.achievementOrganization === "string") {
+        setAiAchievementOrganization(result.achievementOrganization.trim().slice(0, 200) || null);
+      }
+      if (typeof result.achievedAt === "string") {
+        const achievedDate = new Date(result.achievedAt.trim());
+        setAiAchievedAt(!Number.isNaN(achievedDate.getTime()) ? result.achievedAt.trim() : null);
+      }
+      if (
+        typeof result.achievementCategory === "string" &&
+        ["Certificate", "Course", "Project", "Hackathon", "Award", "Recognition", "Personal Milestone"].includes(result.achievementCategory)
+      ) {
+        setAiAchievementCategory(result.achievementCategory);
       }
 
       const deadlinesList = Array.isArray(result.deadlines)
@@ -1235,6 +1638,27 @@ export default function CapturePage() {
         detectedDeadlines.find((item) => item.id === selectedDeadlineId) ??
         null;
 
+      const baseMetadata = {
+        capture_type: captureType,
+        processing_status: summary.trim()
+          ? "ai_analyzed"
+          : captureType === "text"
+            ? "saved_without_ai"
+            : "pending_analysis",
+        ai_tags: aiTags,
+        is_important: isImportant,
+        deadline_detection: deadlineIso
+          ? {
+              source: deadlineSource,
+              time_zone: userTimeZone,
+              event_name: activeDetection?.eventName ?? title.trim(),
+              deadline_type: activeDetection?.deadlineType ?? "other",
+              original_text: activeDetection?.originalText ?? null,
+              confidence: activeDetection?.confidence ?? null,
+            }
+          : null,
+      };
+
       const { data: memory, error: memoryError } = await supabase
         .from("memories")
         .insert({
@@ -1247,26 +1671,7 @@ export default function CapturePage() {
           summary: summary.trim() || null,
           deadline: deadlineIso,
           is_favorite: isImportant,
-          metadata: {
-            capture_type: captureType,
-            processing_status: summary.trim()
-              ? "ai_analyzed"
-              : captureType === "text"
-                ? "saved_without_ai"
-                : "pending_analysis",
-            ai_tags: aiTags,
-            is_important: isImportant,
-            deadline_detection: deadlineIso
-              ? {
-                  source: deadlineSource,
-                  time_zone: userTimeZone,
-                  event_name: activeDetection?.eventName ?? title.trim(),
-                  deadline_type: activeDetection?.deadlineType ?? "other",
-                  original_text: activeDetection?.originalText ?? null,
-                  confidence: activeDetection?.confidence ?? null,
-                }
-              : null,
-          },
+          metadata: baseMetadata,
         })
         .select("id")
         .single();
@@ -1336,11 +1741,58 @@ export default function CapturePage() {
         );
       }
 
+      // Automatically organize the analyzed memory across workspaces.
+      let organization = { created: [] as string[], errors: [] as string[] };
+      try {
+        organization = await autoOrganizeMemory(user.id, memory.id, {
+          title: title.trim(),
+          category,
+          summary: summary.trim() || null,
+          actionItems: aiActionItems,
+          deadlines: detectedDeadlines,
+          isImportant: isImportant,
+          sourceType: captureType,
+          sourceUrl: captureType === "link" ? link.trim() : null,
+          isOpportunity: aiIsOpportunity,
+          opportunityOrganization: aiOpportunityOrganization,
+          opportunityEligibility: aiOpportunityEligibility,
+          opportunityUrl: aiOpportunityUrl,
+          isAchievement: aiIsAchievement,
+          achievementOrganization: aiAchievementOrganization,
+          achievedAt: aiAchievedAt,
+          achievementCategory: aiAchievementCategory,
+        });
+      } catch (organizeError) {
+        console.error("Workspace organization error:", organizeError);
+      }
+
+      await supabase
+        .from("memories")
+        .update({
+          metadata: {
+            ...baseMetadata,
+            workspace_organization: {
+              created: organization.created,
+              errors: organization.errors,
+              organized_at: new Date().toISOString(),
+            },
+          },
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", memory.id);
+
+      const orgSummary =
+        organization.created.length > 0
+          ? ` Organized into ${organization.created.join(", ")}.`
+          : organization.errors.length > 0
+            ? ` Organization recorded with ${organization.errors.length} issue(s).`
+            : "";
+
       setStatus({
         type: "success",
         text: deadlineIso
-          ? "Your memory and deadline reminders have been saved successfully."
-          : "Your memory has been saved successfully.",
+          ? `Your memory and deadline reminders have been saved successfully.${orgSummary}`
+          : `Your memory has been saved successfully.${orgSummary}`,
       });
 
       setTitle("");
@@ -1350,6 +1802,15 @@ export default function CapturePage() {
       setSummary("");
       setDeadline("");
       setAiTags([]);
+      setAiActionItems([]);
+      setAiIsOpportunity(false);
+      setAiOpportunityOrganization(null);
+      setAiOpportunityEligibility(null);
+      setAiOpportunityUrl(null);
+      setAiIsAchievement(false);
+      setAiAchievementOrganization(null);
+      setAiAchievedAt(null);
+      setAiAchievementCategory(null);
       setIsImportant(false);
       setFile(null);
       clearRecording();

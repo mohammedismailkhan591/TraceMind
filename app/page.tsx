@@ -808,14 +808,6 @@ export default function HomePage() {
           </div>
 
           <div className={styles.headerActions}>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => setActiveModal("task")}
-            >
-              <PlusIcon />
-              <span>Quick Add Task</span>
-            </button>
             <Link href="/capture" className={styles.primaryButton}>
               <PlusIcon />
               <span>Quick Capture</span>
@@ -831,30 +823,6 @@ export default function HomePage() {
               <CaptureIcon />
               <span>Capture Memory</span>
             </Link>
-            <button
-              type="button"
-              className={styles.quickPill}
-              onClick={() => setActiveModal("task")}
-            >
-              <TaskIcon />
-              <span>Add Task</span>
-            </button>
-            <button
-              type="button"
-              className={styles.quickPill}
-              onClick={() => setActiveModal("event")}
-            >
-              <CalendarIcon />
-              <span>Add Event</span>
-            </button>
-            <button
-              type="button"
-              className={styles.quickPill}
-              onClick={() => setActiveModal("opportunity")}
-            >
-              <OpportunityIcon />
-              <span>Add Opportunity</span>
-            </button>
             <Link href="/assistant" className={styles.quickPill}>
               <SparkIcon />
               <span>Open AI Assistant</span>
@@ -1079,13 +1047,13 @@ export default function HomePage() {
                     Show all items
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    className={styles.subtleActionButton}
-                    onClick={() => setActiveModal("task")}
-                  >
-                    + Add a task
-                  </button>
+                  <div>
+                    <strong>No upcoming tasks</strong>
+                    <p>Your tasks will automatically appear here when TraceMind identifies things you need to do. Capture information to get started.</p>
+                    <Link href="/capture" className={styles.subtleActionButton}>
+                      Go to Capture
+                    </Link>
+                  </div>
                 )}
               </div>
             ) : (
@@ -1392,13 +1360,6 @@ export default function HomePage() {
               <p className={styles.panelEyebrow}>SCHEDULE</p>
               <h2 className={styles.panelTitle}>Calendar Overview</h2>
             </div>
-            <button
-              type="button"
-              className={styles.subtleActionButton}
-              onClick={() => setActiveModal("event")}
-            >
-              + Quick Add Event
-            </button>
           </div>
 
           <div className={styles.panelBody}>
@@ -1444,13 +1405,11 @@ export default function HomePage() {
                 </span>
                 <strong>No upcoming calendar events</strong>
                 <p>Schedule key dates, interviews, or study blocks.</p>
-                <button
-                  type="button"
-                  className={styles.subtleActionButton}
-                  onClick={() => setActiveModal("event")}
-                >
-                  Schedule event
-                </button>
+                <strong>No upcoming calendar events</strong>
+                <p>Your schedule will appear here as TraceMind detects events from your captures.</p>
+                <Link href="/capture" className={styles.subtleActionButton}>
+                  Go to Capture
+                </Link>
               </div>
             ) : (
               <div className={styles.dividerList}>
@@ -1531,13 +1490,11 @@ export default function HomePage() {
                 </span>
                 <strong>No action items yet</strong>
                 <p>Break captured deadlines into concrete next steps.</p>
-                <button
-                  type="button"
-                  className={styles.subtleActionButton}
-                  onClick={() => setActiveModal("task")}
-                >
-                  + Add task
-                </button>
+                <strong>No action items yet</strong>
+                <p>Your tasks will automatically appear here when TraceMind identifies things you need to do. Capture information to get started.</p>
+                <Link href="/capture" className={styles.subtleActionButton}>
+                  Go to Capture
+                </Link>
               </div>
             ) : (
               <div className={styles.dividerList}>
@@ -1603,13 +1560,6 @@ export default function HomePage() {
           </div>
 
           <footer className={styles.panelFooter}>
-            <button
-              type="button"
-              className={styles.textActionButton}
-              onClick={() => setActiveModal("task")}
-            >
-              + Add new task
-            </button>
             <Link href="/action-items" className={styles.viewAllLink}>
               View all tasks →
             </Link>
@@ -1625,13 +1575,6 @@ export default function HomePage() {
               <p className={styles.panelEyebrow}>DISCOVER</p>
               <h2 className={styles.panelTitle}>Opportunities Overview</h2>
             </div>
-            <button
-              type="button"
-              className={styles.subtleActionButton}
-              onClick={() => setActiveModal("opportunity")}
-            >
-              + Save opportunity
-            </button>
           </div>
 
           <div className={styles.panelBody}>
@@ -1657,13 +1600,11 @@ export default function HomePage() {
                   Track jobs, internships, hackathons, scholarships, courses, and
                   events with deadlines.
                 </p>
-                <button
-                  type="button"
-                  className={styles.subtleActionButton}
-                  onClick={() => setActiveModal("opportunity")}
-                >
-                  Save first opportunity
-                </button>
+                <strong>No opportunities saved</strong>
+                <p>Capture job openings, scholarships, hackathons and courses. TraceMind will organize relevant opportunities here.</p>
+                <Link href="/capture" className={styles.subtleActionButton}>
+                  Go to Capture
+                </Link>
               </div>
             ) : (
               <div className={styles.dividerList}>
@@ -1754,8 +1695,10 @@ export default function HomePage() {
                   Build a timeline of certificates, courses, awards, and completed
                   projects.
                 </p>
-                <Link href="/achievements" className={styles.subtleActionButton}>
-                  Record achievement
+                <strong>No achievements recorded yet</strong>
+                <p>Your completed courses, certificates and milestones will appear here when detected. Capture information to get started.</p>
+                <Link href="/capture" className={styles.subtleActionButton}>
+                  Go to Capture
                 </Link>
               </div>
             ) : (

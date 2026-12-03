@@ -504,15 +504,6 @@ export default function ActionItemsPage() {
               Turn saved information and deadlines into clear next steps.
             </p>
           </div>
-
-          <button
-            type="button"
-            className={styles.primaryButton}
-            onClick={openCreate}
-          >
-            <PlusIcon />
-            <span>Add task</span>
-          </button>
         </div>
 
         <div className={styles.headerToolbar}>
@@ -838,7 +829,7 @@ export default function ActionItemsPage() {
           <p>
             {tasks.length > 0
               ? "Try switching status tabs or clearing your search and priority filters."
-              : "Create a task to track deadlines, follow-ups, and next steps from your memories."}
+              : "Your tasks will automatically appear here when TraceMind identifies things you need to do. Capture information to get started."}
           </p>
           {tasks.length > 0 ? (
             <button
@@ -854,13 +845,9 @@ export default function ActionItemsPage() {
               Reset filters
             </button>
           ) : (
-            <button
-              type="button"
-              className={styles.emptyAction}
-              onClick={openCreate}
-            >
-              + Add your first task
-            </button>
+            <Link href="/capture" className={styles.emptyAction}>
+              Go to Capture
+            </Link>
           )}
         </div>
       ) : (

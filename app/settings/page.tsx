@@ -61,6 +61,10 @@ export default function SettingsPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  const [deletingData, setDeletingData] = useState(false);
+  const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
+  const [confirmationText, setConfirmationText] = useState("");
+
   useEffect(() => {
     void loadSettings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -503,6 +507,43 @@ export default function SettingsPage() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function deleteAllData() {
+    if (confirmationText.trim() !== "DELETE ALL MY DATA") {
+      setError('Type "DELETE ALL MY DATA" exactly to confirm.');
+      return;
+    }
+
+    setDeletingData(true);
+    setMessage("");
+    setError("");
+
+    try {
+      const response = await fetch("/api/data/delete-all", {
+        method: "POST",
+        credentials: "include",
+      });
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Data deletion failed.");
+      }
+
+      setMessage(
+        "All your TraceMind data has been deleted. Your account login credentials remain intact. You can sign in again to start fresh."
+      );
+      setShowDeleteDataDialog(false);
+      setConfirmationText("");
+    } catch (err) {
+      console.error("Delete all data error:", err);
+      setError(
+        err instanceof Error ? err.message : "Could not delete your data."
+      );
+    } finally {
+      setDeletingData(false);
     }
   }
 
@@ -1251,6 +1292,39 @@ export default function SettingsPage() {
                 </div>
               </div>
             </div>
+
+            <div
+              className={`${styles.actionCard} ${styles.toneRedSurface} ${styles.actionCardStacked}`}
+            >
+              <div className={styles.actionLeft}>
+                <span
+                  className={`${styles.actionIcon} ${styles.toneRedIcon}`}
+                  aria-hidden="true"
+                >
+                  <TrashIcon />
+                </span>
+                <div className={styles.actionCopy}>
+                  <strong>Delete all my data</strong>
+                  <span>
+                    Erase memories, events, tasks, opportunities, achievements,
+                    reminders, and uploaded files. Your login account is
+                    preserved.
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className={styles.dangerButton}
+                onClick={() => {
+                  setConfirmationText("");
+                  setError("");
+                  setShowDeleteDataDialog(true);
+                }}
+                disabled={deletingData}
+              >
+                {deletingData ? "Deleting..." : "Delete all data"}
+              </button>
+            </div>
           </div>
 
           <footer className={styles.sectionFooter}>
@@ -1342,6 +1416,94 @@ export default function SettingsPage() {
           </footer>
         </section>
       </div>
+
+      {showDeleteDataDialog && (
+        <div className={styles.dialogBackdrop} onClick={() => setShowDeleteDataDialog(false)}>
+          <div
+            className={styles.dialog}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.dialogHeader}>
+              <h2 className={styles.dialogTitle}>Delete All My Data</h2>
+              <button
+                type="button"
+                className={styles.dialogCloseButton}
+                onClick={() => setShowDeleteDataDialog(false)}
+                aria-label="Close dialog"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className={styles.dialogBody}>
+              <p className={styles.dialogWarning}>
+                This will permanently erase all your TraceMind workspace data:
+              </p>
+              <ul className={styles.dialogList}>
+                <li>Saved memories and summaries</li>
+                <li>Calendar events</li>
+                <li>Action items and tasks</li>
+                <li>Opportunities</li>
+                <li>Achievements</li>
+                <li>Reminders</li>
+                <li>Uploaded files and attachments</li>
+                <li>Notification preferences</li>
+                <li>Profile information</li>
+              </ul>
+              <p className={styles.dialogPreserved}>
+                <strong>Your account login credentials are preserved.</strong>
+                You can sign in again to start with a clean workspace.
+              </p>
+              <p className={styles.dialogHint}>
+                To confirm, type <strong>"DELETE ALL MY DATA"</strong> exactly below.
+              </p>
+
+              <div className={styles.dialogInputGroup}>
+                <label htmlFor="tm-delete-data-confirm">Confirmation</label>
+                <input
+                  id="tm-delete-data-confirm"
+                  type="text"
+                  value={confirmationText}
+                  onChange={(e) => {
+                    setConfirmationText(e.target.value);
+                    setError("");
+                  }}
+                  placeholder="DELETE ALL MY DATA"
+                  autoComplete="off"
+                  spellCheck={false}
+                  autoCapitalize="characters"
+                  className={styles.dialogInput}
+                />
+              </div>
+
+              {error && (
+                <p className={styles.dialogError}>{error}</p>
+              )}
+            </div>
+
+            <div className={styles.dialogFooter}>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={() => setShowDeleteDataDialog(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.dangerButton}
+                onClick={() => void deleteAllData()}
+                disabled={
+                  deletingData ||
+                  confirmationText.trim() !== "DELETE ALL MY DATA"
+                }
+              >
+                {deletingData ? "Deleting..." : "Delete all my data"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

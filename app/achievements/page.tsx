@@ -120,9 +120,6 @@ export default function AchievementsPage() {
           <h1>Achievements</h1>
           <p>Build an honest timeline of your progress.</p>
         </div>
-        <button className="primary" onClick={create}>
-          ＋ Add achievement
-        </button>
       </header>
       {error && <div className="notice">{error}</div>}
       <section className="stats">
@@ -160,7 +157,8 @@ export default function AchievementsPage() {
       ) : rows.length === 0 ? (
         <div className="empty">
           <strong>No achievements yet</strong>
-          <p>Add certificates, projects, awards and milestones you have earned.</p>
+          <p>Your completed courses, certificates and milestones will appear here when detected. Capture information to get started.</p>
+          <a href="/capture" className="emptyLink">Go to Capture</a>
         </div>
       ) : (
         <section className="timeline">
@@ -419,6 +417,14 @@ export default function AchievementsPage() {
           border-radius: 16px;
           background: var(--card);
           color: var(--muted);
+        }
+        .empty a.emptyLink {
+          display: inline-block;
+          margin-top: 12px;
+          color: #6958f5;
+          text-decoration: underline;
+          font-size: 13px;
+          cursor: pointer;
         }
         .backdrop {
           position: fixed;

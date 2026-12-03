@@ -93,7 +93,7 @@ test('Images and PDFs are not incorrectly treated as audio', () => {
 
   const misclassifiedPdf = validateMediaNotMisclassified(pdfBase64, 'audio/webm');
   assert.equal(misclassifiedPdf.valid, false);
-  assert.match(misclassifiedPdf.error, /PDF document, not an audio file/i);
+  assert.match(misclassifiedPdf.error, /PDF, not an audio file/i);
 
   const misclassifiedPng = validateMediaNotMisclassified(pngBase64, 'audio/mp3');
   assert.equal(misclassifiedPng.valid, false);

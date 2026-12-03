@@ -16,7 +16,6 @@ import {
   extractSmartDeadlines,
   isoToDateTimeLocalInZone,
   normalizeTimeZone,
-  type DeadlineType,
   type ExtractedDeadline,
 } from "../../lib/ai-analysis";
 import { buildDeadlineReminderSchedule } from "../../lib/deadline-reminders.js";
@@ -1021,101 +1020,15 @@ export default function CapturePage() {
      Achievements based on genuine AI-detected signals.
      ========================= */
 
-  const EVENT_CATEGORY_BY_DEADLINE_TYPE: Record<
-    DeadlineType,
-    "Personal" | "Education" | "Career" | "Hackathons" | "Events" | "Deadlines"
-  > = {
-    registration: "Education",
-    application: "Career",
-    submission: "Education",
-    examination: "Education",
-    interview: "Career",
-    payment: "Personal",
-    renewal: "Personal",
-    event: "Events",
-    other: "Personal",
-  };
+  /* =========================
+     SERVER-SIDE WORKSPACE ORGANIZATION
+     After a memory is saved, the client calls /api/organize so that
+     planning, validation, and Supabase insertion happen in a trusted
+     server-side context. The client only passes the analysis result;
+     the server derives workspace records and inserts them idempotently.
+     ========================= */
 
-  const ACTION_ITEM_CATEGORY_BY_DEADLINE_TYPE: Record<
-    DeadlineType,
-    string
-  > = {
-    registration: "Registration",
-    application: "Application",
-    submission: "Submission",
-    examination: "Examination",
-    interview: "Interview",
-    payment: "Payment",
-    renewal: "Renewal",
-    event: "Event",
-    other: "Task",
-  };
-
-  const OPPORTUNITY_CATEGORY_BY_MEMORY_CATEGORY: Record<
-    string,
-    | "Scholarships"
-    | "Internships"
-    | "Jobs"
-    | "Hackathons"
-    | "Competitions"
-    | "Courses"
-    | "Events"
-  > = {
-    Tech: "Jobs",
-    Hackathons: "Hackathons",
-    Jobs: "Jobs",
-    Courses: "Courses",
-    Events: "Events",
-    Articles: "Events",
-    Scholarships: "Scholarships",
-  };
-
-  function isFutureDeadline(deadlineISO: string): boolean {
-    const time = new Date(deadlineISO).getTime();
-    return Number.isFinite(time) && time > Date.now();
-  }
-
-  async function existingRecordCount(
-    table: "calendar_events" | "action_items" | "opportunities" | "achievements",
-    memoryId: string
-  ): Promise<number> {
-    const { count, error } = await supabase
-      .from(table)
-      .select("id", { count: "exact", head: true })
-      .eq("memory_id", memoryId);
-
-    if (error) {
-      console.error(`Duplicate check failed for ${table}:`, error.message);
-      return 0;
-    }
-    return count ?? 0;
-  }
-
-  async function safeInsert(
-    errors: string[],
-    label: string,
-    fn: () => unknown
-  ): Promise<boolean> {
-    try {
-      const result = await fn();
-      const { error } = result as { error: unknown };
-      if (error) {
-        errors.push(
-          `${label}: ${error instanceof Error ? error.message : String(error)}`
-        );
-        return false;
-      }
-      return true;
-    } catch (err) {
-      errors.push(
-        `${label}: ${err instanceof Error ? err.message : String(err)}`
-      );
-      return false;
-    }
-  }
-
-  async function autoOrganizeMemory(
-    uid: string,
+  async function organizeMemoryOnServer(
     memoryId: string,
     analysis: {
       title: string;
@@ -1135,223 +1048,41 @@ export default function CapturePage() {
       achievedAt: string | null;
       achievementCategory: string | null;
     }
-  ): Promise<{ created: string[]; errors: string[] }> {
-    const {
-      title,
-      category,
-      summary,
-      actionItems,
-      deadlines,
-      isImportant,
-      sourceType,
-      sourceUrl,
-      isOpportunity,
-      opportunityOrganization,
-      opportunityEligibility,
-      opportunityUrl,
-      isAchievement,
-      achievementOrganization,
-      achievedAt,
-      achievementCategory,
-    } = analysis;
-    const created: string[] = [];
-    const errors: string[] = [];
-    const summaryText = summary && summary.trim() ? summary.trim() : null;
-    const safeTitle = title.trim().slice(0, 180);
+  ): Promise<{ ok: boolean; created: Array<{ kind: string }>; errors: string[]; skipped: string[] }> {
+    try {
+      const response = await fetch("/api/organize", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          memoryId,
+          analysis,
+        }),
+      });
 
-    const createdCalendarKeys = new Set<string>();
-    const createdActionKeys = new Set<string>();
-    const createdOpportunity = false;
-    const createdAchievement = false;
+      const result = await response.json().catch(() => ({}));
 
-    // Separate deadlines by type.
-    const eventDeadlines = deadlines.filter((d) => d.deadlineType === "event" && d.isConfirmed);
-    const applicationDeadlines = deadlines.filter((d) => d.deadlineType === "application" && d.isConfirmed);
-    const taskDeadlines = deadlines.filter(
-      (d) =>
-        d.deadlineType !== "event" &&
-        d.deadlineType !== "application" &&
-        d.isConfirmed
-    );
-
-    // 1. Calendar events: ONLY actual events (deadlineType === "event").
-    for (const deadline of eventDeadlines) {
-      if (!isFutureDeadline(deadline.deadlineISO)) continue;
-
-      const calendarKey = `calendar:${deadline.deadlineISO}:${deadline.eventName}`;
-      if (createdCalendarKeys.has(calendarKey)) continue;
-
-      const inserted = await safeInsert(
-        errors,
-        "calendar_event",
-        () =>
-          supabase.from("calendar_events").insert({
-            user_id: uid,
-            memory_id: memoryId,
-            title: deadline.eventName.trim().slice(0, 160) || safeTitle,
-            description: summaryText,
-            starts_at: deadline.deadlineISO,
-            ends_at: null,
-            category: EVENT_CATEGORY_BY_DEADLINE_TYPE[deadline.deadlineType] ?? "Personal",
-            all_day: !deadline.hasExplicitTime,
-            reminder_minutes: 60,
-          })
-      );
-
-      if (inserted) {
-        created.push("calendar_event");
-        createdCalendarKeys.add(calendarKey);
+      if (!response.ok) {
+        console.error("[organize] server error:", result.error);
+        return { ok: false, created: [], errors: [result.error || "Organization failed."], skipped: [] };
       }
+
+      return {
+        ok: result.ok === true,
+        created: Array.isArray(result.created) ? result.created : [],
+        errors: Array.isArray(result.errors) ? result.errors : [],
+        skipped: Array.isArray(result.skipped) ? result.skipped : [],
+      };
+    } catch (err) {
+      console.error("[organize] network error:", err);
+      return {
+        ok: false,
+        created: [],
+        errors: [err instanceof Error ? err.message : "Organization request failed."],
+        skipped: [],
+      };
     }
-
-    // 2. Action items from AI-detected action items.
-    // Assign the primary task deadline as due_at when available.
-    const primaryTaskDeadline =
-      taskDeadlines.length > 0 ? taskDeadlines[0] : null;
-
-    for (const actionItem of actionItems) {
-      if (!actionItem.trim()) continue;
-
-      const actionKey = `action:ai:${actionItem.trim()}`;
-      if (createdActionKeys.has(actionKey)) continue;
-
-      const inserted = await safeInsert(
-        errors,
-        "action_item",
-        () =>
-          supabase.from("action_items").insert({
-            user_id: uid,
-            memory_id: memoryId,
-            title: actionItem.trim().slice(0, 160),
-            description: summaryText,
-            status: "Pending",
-            priority: isImportant ? "High" : "Medium",
-            category: category === "Other" ? "General" : category,
-            due_at: primaryTaskDeadline?.deadlineISO ?? null,
-          })
-      );
-
-      if (inserted) {
-        created.push("action_item");
-        createdActionKeys.add(actionKey);
-      }
-    }
-
-    // 3. Application tasks: application deadlines become action items (reminders already handled by syncMemoryReminders).
-    for (const deadline of applicationDeadlines) {
-      const actionKey = `action:app:${deadline.deadlineISO}`;
-      if (createdActionKeys.has(actionKey)) continue;
-
-      const inserted = await safeInsert(
-        errors,
-        "application_task",
-        () =>
-          supabase.from("action_items").insert({
-            user_id: uid,
-            memory_id: memoryId,
-            title: (deadline.eventName || "Application deadline").trim().slice(0, 160),
-            description: summaryText,
-            status: "Pending",
-            priority: isImportant ? "High" : "Medium",
-            category: ACTION_ITEM_CATEGORY_BY_DEADLINE_TYPE[deadline.deadlineType],
-            due_at: deadline.deadlineISO,
-          })
-      );
-
-      if (inserted) {
-        created.push("action_item");
-        createdActionKeys.add(actionKey);
-      }
-    }
-
-    // 4. Task deadlines: submission, examination, interview, registration, payment, renewal, other.
-    for (const deadline of taskDeadlines) {
-      const actionKey = `action:task:${deadline.deadlineISO}`;
-      if (createdActionKeys.has(actionKey)) continue;
-
-      const inserted = await safeInsert(
-        errors,
-        "task_deadline",
-        () =>
-          supabase.from("action_items").insert({
-            user_id: uid,
-            memory_id: memoryId,
-            title: deadline.eventName.trim().slice(0, 160) || safeTitle,
-            description: summaryText,
-            status: "Pending",
-            priority: isImportant ? "High" : "Medium",
-            category: ACTION_ITEM_CATEGORY_BY_DEADLINE_TYPE[deadline.deadlineType],
-            due_at: deadline.deadlineISO,
-          })
-      );
-
-      if (inserted) {
-        created.push("action_item");
-        createdActionKeys.add(actionKey);
-      }
-    }
-
-    // 5. Opportunities: ONLY when AI confirms isOpportunity.
-    if (isOpportunity && !createdOpportunity) {
-      const opportunityCategory =
-        OPPORTUNITY_CATEGORY_BY_MEMORY_CATEGORY[category] ?? "Events";
-
-      const inserted = await safeInsert(
-        errors,
-        "opportunity",
-        () =>
-          supabase.from("opportunities").insert({
-            user_id: uid,
-            memory_id: memoryId,
-            title: safeTitle,
-            organization: opportunityOrganization ?? null,
-            description: summaryText,
-            source_url:
-              opportunityUrl ?? (sourceType === "link" ? sourceUrl : null),
-            category: opportunityCategory,
-            status: "Interested",
-            priority: isImportant ? "High" : "Medium",
-            deadline:
-              applicationDeadlines[0]?.deadlineISO ??
-              taskDeadlines[0]?.deadlineISO ??
-              null,
-            personal_notes: opportunityEligibility ?? null,
-            is_favorite: isImportant,
-          })
-      );
-
-      if (inserted) {
-        created.push("opportunity");
-      }
-    }
-
-    // 6. Achievements: ONLY when AI confirms isAchievement with a past achieved_at date.
-    if (isAchievement && achievedAt && !createdAchievement) {
-      const achievedDate = new Date(achievedAt);
-      if (!Number.isNaN(achievedDate.getTime()) && achievedDate <= new Date()) {
-        const inserted = await safeInsert(
-          errors,
-          "achievement",
-          () =>
-            supabase.from("achievements").insert({
-              user_id: uid,
-              memory_id: memoryId,
-              title: safeTitle,
-              description: summaryText,
-              organization: achievementOrganization ?? null,
-              achieved_at: achievedAt,
-              category: achievementCategory,
-              attachment_url: null,
-            })
-        );
-
-        if (inserted) {
-          created.push("achievement");
-        }
-      }
-    }
-
-    return { created, errors };
   }
 
   async function analyzeWithAI() {
@@ -1743,9 +1474,11 @@ export default function CapturePage() {
       }
 
       // Automatically organize the analyzed memory across workspaces.
-      let organization = { created: [] as string[], errors: [] as string[] };
+      // Organization runs server-side for reliability, idempotency, and
+      // trusted user context. The memory is saved first; organization follows.
+      let organization: { ok: boolean; created: Array<{ kind: string }>; errors: string[]; skipped: string[] } = { ok: false, created: [], errors: [], skipped: [] };
       try {
-        organization = await autoOrganizeMemory(user.id, memory.id, {
+        organization = await organizeMemoryOnServer(memory.id, {
           title: title.trim(),
           category,
           summary: summary.trim() || null,
@@ -1784,7 +1517,7 @@ export default function CapturePage() {
 
       const orgSummary =
         organization.created.length > 0
-          ? ` Organized into ${organization.created.join(", ")}.`
+          ? ` Organized into ${organization.created.map((r: { kind: string }) => r.kind).join(", ")}.`
           : organization.errors.length > 0
             ? ` Organization recorded with ${organization.errors.length} issue(s).`
             : "";

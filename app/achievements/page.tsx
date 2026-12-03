@@ -167,12 +167,16 @@ export default function AchievementsPage() {
               <div className="dot" />
               <button className="card" onClick={() => edit(a)}>
                 <div className="date">
-                  {new Date(a.achieved_at + "T00:00:00")
-                    .toLocaleDateString(undefined, {
-                      month: "long",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                  {a.achieved_at && a.achieved_at.startsWith("0001-01-01")
+                    ? "Date unknown"
+                    : new Date(a.achieved_at + "T00:00:00").toLocaleDateString(
+                        undefined,
+                        {
+                          month: "long",
+                          day: "numeric",
+                          year: "numeric",
+                        }
+                      )}
                 </div>
                 <span className="category">{a.category}</span>
                 <h2>{a.title}</h2>

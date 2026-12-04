@@ -6,3 +6,23 @@ export function isDeadlineReminderEligible(reminder: { kind: string | null | und
 export function formatTimeRemaining(deadline: string | Date, now?: string | Date): string;
 export function shouldSendDeadlineEmail(preferences: { email_notifications?: boolean; deadline_reminders?: boolean } | null): boolean;
 export function sendIdempotentReminderEmail(params: { apiKey: string; from: string; to: string; reminderId: string; title: string; html: string; fetchImpl?: typeof fetch }): Promise<unknown>;
+export type SmartEmailAction = { id?: string; title: string; source?: "saved" | "recommended" };
+export type SmartEmailParams = {
+  title: string;
+  category?: string;
+  deadline?: string;
+  timeRemaining?: string;
+  reminderLabel?: string;
+  memoryUrl?: string;
+  actionItems?: SmartEmailAction[];
+  recommendations?: SmartEmailAction[];
+  stage?: string;
+  priority?: "High" | "Medium" | "Low";
+  opportunityUrl?: string | null;
+  actionItemsUrl?: string;
+  siteOrigin?: string;
+};
+export function buildSmartEmailHtml(params: SmartEmailParams): string;
+export function recommendationsForCategory(category: string | null | undefined): string[];
+export function combineRecommendations(savedActionItems: Array<{ title: string }> | null | undefined, category: string | null | undefined, limit?: number): SmartEmailAction[];
+export function stageFocus(kind: string | null | undefined): string;

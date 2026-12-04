@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sendPushToUser } from "../../../../lib/push/server";
 import {
+  buildSmartEmailHtml,
+  combineRecommendations,
   formatTimeRemaining,
   getReminderWindow,
   isDeadlineReminderEligible,
   sendIdempotentReminderEmail,
   shouldSendDeadlineEmail,
+  stageFocus,
 } from "../../../../lib/deadline-reminders.js";
 import {
   MAX_DELIVERY_ATTEMPTS,
@@ -38,6 +41,20 @@ type Memory = {
   deadline: string | null;
 };
 
+type ActionItem = {
+  id: string;
+  title: string;
+  status: string | null;
+};
+
+type Opportunity = {
+  id: string;
+  title: string;
+  category: string | null;
+  source_url: string | null;
+  deadline: string | null;
+};
+
 type NotificationPreferences = {
   email_notifications: boolean;
   deadline_reminders: boolean;
@@ -62,15 +79,6 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
   return NextResponse.json(body, { status });
 }
 
-function escapeHtml(value: string) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
 function formatDeadline(value: string, timeZone = APP_TIME_ZONE) {
   try { new Intl.DateTimeFormat("en", { timeZone }); } catch { timeZone = APP_TIME_ZONE; }
   return new Intl.DateTimeFormat("en-IN", {
@@ -78,44 +86,6 @@ function formatDeadline(value: string, timeZone = APP_TIME_ZONE) {
     timeStyle: "short",
     timeZone,
   }).format(new Date(value));
-}
-
-function emailHtml(params: {
-  title: string;
-  category: string;
-  deadline: string;
-  timeRemaining: string;
-  reminderLabel: string;
-  memoryUrl: string;
-}) {
-  const title = escapeHtml(params.title);
-  const category = escapeHtml(params.category);
-  const deadline = escapeHtml(params.deadline);
-  const timeRemaining = escapeHtml(params.timeRemaining);
-  const reminderLabel = escapeHtml(params.reminderLabel);
-  const memoryUrl = escapeHtml(params.memoryUrl);
-
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceMind deadline reminder</title></head>
-<body style="margin:0;padding:24px 12px;background:#f5f4fb;font-family:Arial,Helvetica,sans-serif;color:#171522">
-  <div style="max-width:560px;margin:0 auto">
-    <div style="padding:22px 28px;background:#fff;border:1px solid #e9e6f3;border-radius:18px">
-      <div style="font-size:13px;font-weight:800;letter-spacing:1.8px;color:#6753d8">TRACEMIND</div>
-      <div style="margin:26px 0 12px;color:#6753d8;font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase">${reminderLabel} reminder</div>
-      <h1 style="margin:0;color:#171522;font-size:26px;line-height:1.3">Your deadline is approaching</h1>
-      <p style="margin:14px 0 22px;color:#666477;font-size:15px;line-height:1.7">Hello, this is a friendly reminder from TraceMind. Take a moment to review what you saved and plan your next step.</p>
-      <div style="padding:18px;background:#faf9fe;border:1px solid #ece9f7;border-radius:13px">
-        <div style="margin-bottom:7px;color:#858198;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase">Saved memory</div>
-        <div style="color:#211d32;font-size:18px;font-weight:750;line-height:1.5;overflow-wrap:anywhere">${title}</div>
-        <div style="margin-top:12px;color:#666477;font-size:13px;line-height:1.8"><strong style="color:#342d4d">Category:</strong> ${category}<br><strong style="color:#342d4d">Deadline:</strong> ${deadline}<br><strong style="color:#342d4d">Time remaining:</strong> ${timeRemaining}</div>
-      </div>
-      <p style="margin:20px 0;color:#666477;font-size:14px;line-height:1.7">Don't miss this opportunity. Your saved memory has the details you need.</p>
-      <a href="${memoryUrl}" style="display:inline-block;padding:13px 20px;border-radius:10px;background:#6753d8;color:#fff;font-size:14px;font-weight:750;text-decoration:none">View My Memory</a>
-      <p style="margin:26px 0 0;color:#9692a7;font-size:11px;line-height:1.6">You received this message because deadline email reminders are enabled in your TraceMind settings.</p>
-    </div>
-    <p style="margin:16px 0 0;text-align:center;color:#9692a7;font-size:11px">TraceMind · Your personal memory workspace</p>
-  </div>
-</body></html>`;
 }
 
 function errorMessage(error: unknown) {
@@ -378,23 +348,80 @@ export async function GET(request: Request) {
       if (!recipient) throw new Error("The reminder owner has no email address.");
 
       const memoryUrl = new URL(link, siteOrigin).toString();
-      const html = memory?.deadline && timeRemaining && window
-        ? emailHtml({
-            title: reminderTitle,
-            category: memory.category || "Other",
-            deadline: formatDeadline(memory.deadline, preference?.timezone),
-            timeRemaining,
-            reminderLabel: intervalText,
-            memoryUrl,
-          })
-        : emailHtml({
-            title: reminderTitle,
-            category: "Reminder",
-            deadline: formatDeadline(reminder.reminder_at, preference?.timezone),
-            timeRemaining: "Now",
-            reminderLabel: intervalText,
-            memoryUrl,
-          });
+
+      // Fetch related incomplete action items and the parent opportunity to
+      // build smart, action-based email content. Failures here are non-fatal:
+      // the email still sends with safe fallbacks.
+      let savedActionItems: ActionItem[] = [];
+      let opportunity: Opportunity | null = null;
+      try {
+        if (reminder.memory_id) {
+          const [actionRows, oppResult] = await Promise.all([
+            supabase
+              .from("action_items")
+              .select("id,title,status")
+              .eq("memory_id", reminder.memory_id)
+              .neq("status", "Completed"),
+            supabase
+              .from("opportunities")
+              .select("id,title,category,source_url,deadline")
+              .eq("memory_id", reminder.memory_id)
+              .maybeSingle(),
+          ]);
+          if (!actionRows.error) {
+            savedActionItems = (actionRows.data ?? []) as ActionItem[];
+          }
+          if (!oppResult.error) {
+            opportunity = (oppResult.data ?? null) as Opportunity | null;
+          }
+        }
+      } catch {
+        // Ignore lookup errors; fall back to no action items / no opportunity.
+      }
+
+      const recommendations = combineRecommendations(
+        savedActionItems,
+        opportunity?.category ?? memory?.category ?? null,
+        8
+      );
+
+      const priorityForStage = (kind: string | null) => {
+        switch (kind) {
+          case "1_hour":
+          case "at_deadline":
+            return "High";
+          case "24_hours":
+          case "7_hours":
+            return "Medium";
+          default:
+            return "Low";
+        }
+      };
+
+      const stage = (reminder.reminder_kind ?? "at_deadline") as
+        | "5_days"
+        | "24_hours"
+        | "7_hours"
+        | "1_hour"
+        | "at_deadline";
+
+      const html = buildSmartEmailHtml({
+        title: reminderTitle,
+        category: (opportunity?.category ?? memory?.category) || "Other",
+        deadline: memory?.deadline
+          ? formatDeadline(memory.deadline, preference?.timezone)
+          : formatDeadline(reminder.reminder_at, preference?.timezone),
+        timeRemaining: timeRemaining ?? "Now",
+        reminderLabel: intervalText,
+        memoryUrl,
+        actionItems: savedActionItems,
+        recommendations,
+        stage,
+        priority: priorityForStage(reminder.reminder_kind),
+        opportunityUrl: opportunity?.source_url ?? null,
+        actionItemsUrl: new URL("/action-items", siteOrigin).toString(),
+        siteOrigin,
+      });
 
       const { error: emailLogError } = await supabase.from("notification_deliveries").upsert({
         reminder_id: reminder.id, channel: "email", status: "pending", idempotency_key: `reminder:${reminder.id}:email`, updated_at: nowIso,

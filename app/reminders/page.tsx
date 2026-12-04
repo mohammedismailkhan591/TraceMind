@@ -14,6 +14,34 @@ type Memory = {
   source_type: string | null;
 };
 
+type CalendarEvent = {
+  id: string;
+  memory_id: string | null;
+  title: string;
+  description: string | null;
+  starts_at: string | null;
+  category: string | null;
+  all_day: boolean;
+};
+
+type Opportunity = {
+  id: string;
+  memory_id: string | null;
+  title: string;
+  organization: string | null;
+  deadline: string | null;
+  category: string | null;
+};
+
+type ActionItem = {
+  id: string;
+  memory_id: string | null;
+  title: string;
+  status: string | null;
+  due_at: string | null;
+  priority: string | null;
+};
+
 type Reminder = {
   id: string;
   title: string;
@@ -47,6 +75,9 @@ export default function RemindersPage() {
   const [userId, setUserId] = useState<string | null>(null);
 
   const [memories, setMemories] = useState<Memory[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
+  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+  const [actionItems, setActionItems] = useState<ActionItem[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -131,6 +162,69 @@ export default function RemindersPage() {
   );
 
   /* =========================
+     LOAD CALENDAR EVENTS
+  ========================= */
+
+  const loadCalendarEvents = useCallback(
+    async (uid: string) => {
+      const { data, error } = await supabase
+        .from("calendar_events")
+        .select("id,memory_id,title,description,starts_at,category,all_day")
+        .eq("user_id", uid)
+        .order("starts_at", { ascending: true });
+
+      if (error) {
+        throw error;
+      }
+
+      setCalendarEvents((data || []) as CalendarEvent[]);
+    },
+    [supabase]
+  );
+
+  /* =========================
+     LOAD OPPORTUNITIES
+  ========================= */
+
+  const loadOpportunities = useCallback(
+    async (uid: string) => {
+      const { data, error } = await supabase
+        .from("opportunities")
+        .select("id,memory_id,title,organization,deadline,category")
+        .eq("user_id", uid)
+        .order("deadline", { ascending: true });
+
+      if (error) {
+        throw error;
+      }
+
+      setOpportunities((data || []) as Opportunity[]);
+    },
+    [supabase]
+  );
+
+  /* =========================
+     LOAD ACTION ITEMS
+  ========================= */
+
+  const loadActionItems = useCallback(
+    async (uid: string) => {
+      const { data, error } = await supabase
+        .from("action_items")
+        .select("id,memory_id,title,status,due_at,priority")
+        .eq("user_id", uid)
+        .order("due_at", { ascending: true });
+
+      if (error) {
+        throw error;
+      }
+
+      setActionItems((data || []) as ActionItem[]);
+    },
+    [supabase]
+  );
+
+  /* =========================
      LOAD REMINDERS
   ========================= */
 
@@ -185,6 +279,9 @@ export default function RemindersPage() {
 
         await Promise.all([
           loadMemories(uid),
+          loadCalendarEvents(uid),
+          loadOpportunities(uid),
+          loadActionItems(uid),
           loadReminders(uid),
         ]);
 
@@ -213,6 +310,9 @@ export default function RemindersPage() {
   }, [
     supabase,
     loadMemories,
+    loadCalendarEvents,
+    loadOpportunities,
+    loadActionItems,
     loadReminders,
   ]);
 
@@ -221,7 +321,13 @@ export default function RemindersPage() {
   ========================= */
 
   const syncReminders = useCallback(
-    async (uid: string, memoryList: Memory[]) => {
+    async (
+      uid: string,
+      memoryList: Memory[],
+      calendarList: CalendarEvent[],
+      opportunityList: Opportunity[],
+      actionList: ActionItem[]
+    ) => {
       setSyncing(true);
       setError("");
 
@@ -240,31 +346,73 @@ export default function RemindersPage() {
           throw obsoleteError;
         }
 
-        const memoriesWithDeadlines =
-          memoryList.filter((memory) => {
-            if (!memory.deadline) {
-              return false;
-            }
+        type SourceRecord = {
+          id: string;
+          memory_id: string | null;
+          title: string;
+          date: string | null;
+        };
 
-            const deadlineTime = new Date(
-              memory.deadline
-            ).getTime();
+        // Normalize every record type that can carry a future date into a
+        // single shape, then create reminders for each one. Only records with
+        // a memory_id are scheduled so dedup by (memory_id, reminder_kind)
+        // stays consistent with the existing memory-based sync.
+        const sources: SourceRecord[] = [];
 
-            return (
-              Number.isFinite(deadlineTime) &&
-              deadlineTime > now
-            );
-          });
+        for (const memory of memoryList) {
+          if (memory.deadline) {
+            sources.push({
+              id: memory.id,
+              memory_id: memory.id,
+              title: memory.title,
+              date: memory.deadline,
+            });
+          }
+        }
 
-        for (const memory of memoriesWithDeadlines) {
-          const deadlineTime = new Date(
-            memory.deadline as string
-          ).getTime();
+        for (const event of calendarList) {
+          if (event.memory_id && event.starts_at) {
+            sources.push({
+              id: event.id,
+              memory_id: event.memory_id,
+              title: event.title,
+              date: event.starts_at,
+            });
+          }
+        }
+
+        for (const opportunity of opportunityList) {
+          if (opportunity.memory_id && opportunity.deadline) {
+            sources.push({
+              id: opportunity.id,
+              memory_id: opportunity.memory_id,
+              title: opportunity.title,
+              date: opportunity.deadline,
+            });
+          }
+        }
+
+        for (const action of actionList) {
+          if (action.memory_id && action.due_at) {
+            sources.push({
+              id: action.id,
+              memory_id: action.memory_id,
+              title: action.title,
+              date: action.due_at,
+            });
+          }
+        }
+
+        const futureSources = sources.filter((source) => {
+          const dateTime = new Date(source.date as string).getTime();
+          return Number.isFinite(dateTime) && dateTime > now;
+        });
+
+        for (const source of futureSources) {
+          const dateTime = new Date(source.date as string).getTime();
 
           for (const window of REMINDER_WINDOWS) {
-            const reminderTime =
-              deadlineTime -
-              window.milliseconds;
+            const reminderTime = dateTime - window.milliseconds;
 
             if (reminderTime <= now) {
               continue;
@@ -280,21 +428,15 @@ export default function RemindersPage() {
                 .from("reminders")
                 .select("id")
                 .eq("user_id", uid)
-                .eq("memory_id", memory.id)
-                .eq(
-                  "reminder_kind",
-                  window.kind
-                )
+                .eq("memory_id", source.memory_id)
+                .eq("reminder_kind", window.kind)
                 .maybeSingle();
 
             if (findError) {
               throw findError;
             }
 
-            const reminderTitle =
-              memory.title +
-              " · " +
-              window.label;
+            const reminderTitle = source.title + " · " + window.label;
 
             if (existing?.id) {
               const { error: updateError } =
@@ -303,18 +445,10 @@ export default function RemindersPage() {
                   .update({
                     title: reminderTitle,
                     reminder_at:
-                      new Date(
-                        reminderTime
-                      ).toISOString(),
+                      new Date(reminderTime).toISOString(),
                   })
-                  .eq(
-                    "id",
-                    existing.id
-                  )
-                  .eq(
-                    "user_id",
-                    uid
-                  );
+                  .eq("id", existing.id)
+                  .eq("user_id", uid);
 
               if (updateError) {
                 throw updateError;
@@ -325,16 +459,12 @@ export default function RemindersPage() {
                   .from("reminders")
                   .insert({
                     user_id: uid,
-                    memory_id:
-                      memory.id,
+                    memory_id: source.memory_id,
                     title: reminderTitle,
                     reminder_at:
-                      new Date(
-                        reminderTime
-                      ).toISOString(),
+                      new Date(reminderTime).toISOString(),
                     completed: false,
-                    reminder_kind:
-                      window.kind,
+                    reminder_kind: window.kind,
                   });
 
               if (insertError) {
@@ -369,12 +499,18 @@ export default function RemindersPage() {
 
 
 useEffect(() => {
-  if (!userId || loading || memories.length === 0) {
+  if (!userId || loading) {
     return;
   }
 
-  void syncReminders(userId, memories);
-}, [userId, loading, memories, syncReminders]);
+  void syncReminders(
+    userId,
+    memories,
+    calendarEvents,
+    opportunities,
+    actionItems
+  );
+}, [userId, loading, memories, calendarEvents, opportunities, actionItems, syncReminders]);
 
 
   /* =========================
@@ -390,6 +526,22 @@ useEffect(() => {
 
     return map;
   }, [memories]);
+
+  const actionItemsMap = useMemo(() => {
+    const map = new Map<string, ActionItem[]>();
+
+    actionItems.forEach((action) => {
+      if (action.status === "Completed" || !action.memory_id) {
+        return;
+      }
+
+      const list = map.get(action.memory_id) ?? [];
+      list.push(action);
+      map.set(action.memory_id, list);
+    });
+
+    return map;
+  }, [actionItems]);
 
   /* =========================
      SUMMARY & FILTERING
@@ -534,6 +686,19 @@ useEffect(() => {
     }
 
     await loadReminders(userId);
+  }
+
+  /* =========================
+     HAS ANY DATE
+  ========================= */
+
+  function hasAnyDate() {
+    return (
+      memories.some((m) => m.deadline) ||
+      calendarEvents.some((e) => e.starts_at) ||
+      opportunities.some((o) => o.deadline) ||
+      actionItems.some((a) => a.due_at)
+    );
   }
 
   /* =========================
@@ -1116,7 +1281,7 @@ useEffect(() => {
           <h2>
             {reminders.length > 0
               ? "No matching reminders"
-              : memories.some((m) => m.deadline)
+              : hasAnyDate()
               ? "No reminders yet"
               : "No deadlines found"}
           </h2>
@@ -1124,9 +1289,9 @@ useEffect(() => {
           <p>
             {reminders.length > 0
               ? "Try switching tabs or clearing your search and window filters."
-              : memories.some((m) => m.deadline)
-              ? "Your upcoming reminders will appear here."
-              : "Add a deadline to a saved memory and TraceMind will create reminders automatically."}
+              : hasAnyDate()
+                ? "Your upcoming reminders will appear here."
+                : "Add a deadline to a saved memory, calendar event, opportunity, or action item and TraceMind will create reminders automatically."}
           </p>
 
           {reminders.length > 0 ? (
@@ -1195,9 +1360,34 @@ useEffect(() => {
                     <div className={styles.reminderTitleWrap}>
                       <h3 className={styles.reminderTitle}>{reminder.title}</h3>
                       {memory && (
-                        <p className={styles.memoryName}>
-                          From memory: {memory.title}
-                        </p>
+                        <>
+                          <p className={styles.memoryName}>
+                            From memory: {memory.title}
+                          </p>
+                          {(() => {
+                            const related = actionItemsMap.get(memory.id);
+                            if (!related || related.length === 0) {
+                              return null;
+                            }
+                            return (
+                              <div className={styles.relatedTasks}>
+                                <span className={styles.relatedTasksLabel}>
+                                  Related tasks
+                                </span>
+                                <ul className={styles.relatedTasksList}>
+                                  {related.map((action) => (
+                                    <li
+                                      key={action.id}
+                                      className={styles.relatedTaskItem}
+                                    >
+                                      {action.title}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            );
+                          })()}
+                        </>
                       )}
                     </div>
 

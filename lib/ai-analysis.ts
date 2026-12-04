@@ -68,6 +68,10 @@ export interface AnalysisResult {
   achievementOrganization: string | null;
   achievedAt: string | null;
   achievementCategory: string | null;
+  /** Capture metadata: source type preserved from the capture page (text/link/image/pdf/voice). */
+  sourceType?: string;
+  /** Capture metadata: source URL preserved from the capture page (e.g. application URL for links). */
+  sourceUrl?: string | null;
 }
 
 const VALID_DEADLINE_TYPES: DeadlineType[] = [
@@ -279,12 +283,7 @@ export function isRetryableModelError(
 export function getGeminiModelCandidates(): string[] {
   const configuredModel = process.env.GEMINI_MODEL?.trim();
 
-  // Verified against the live Gemini generateContent API. Only models that
-  // returned a non-404 response are listed here, in priority order:
-  //   1. gemini-3.8-flash      (primary)
-  //   2. gemini-3.5-flash-lite (secondary)
-  // Legacy IDs (gemini-2.5-flash, gemini-2.0-flash, gemini-1.5-flash) now
-  // return HTTP 404 and must not be used as candidates.
+  // Current supported Gemini Developer API models (primary + fallback).
   const candidates = [
     configuredModel,
     "gemini-3.8-flash",
@@ -1613,7 +1612,7 @@ const PLAN_ACTION_CUE =
   /\b(deadline|apply|application|submit|submission|register|registration|enroll|due|last\s+date|closes?|payment|pay|fee|exam|examination|interview|renew|renewal|upload|deliverable)\b/i;
 
 const PLAN_OPPORTUNITY_CUE =
-  /\b(scholarship|internship|job\s+opening|job\s+vacancy|now\s+hiring|fellowship|grant|competition|hackathon|call\s+for\s+applications|applications?\s+(?:are\s+)?open|apply\s+(?:now|before|by)|funding|programme|program|vacancy|position\s+open)\b/i;
+  /\b(scholarship|internship|job\s+opening|job\s+vacancy|now\s+hiring|fellowship|grant|competition|hackathon|call\s+for\s+applications|applications?\s+(?:are\s+)?open|apply\s+(?:now|before|by)|funding|vacancy|position\s+open)\b/i;
 
 const PLAN_ACHIEVEMENT_CUE =
   /\b(completed|completion|awarded|award|won|winner|earned|achieved|accomplished|received\s+(?:a\s+)?(?:certificate|award|recognition)|certificate\s+of\s+completion|successfully\s+(?:completed|finished|passed)|passed|cleared)\b/i;
@@ -1627,7 +1626,6 @@ const PLAN_OPPORTUNITY_CATEGORIES = new Set([
   "Jobs",
   "Hackathons",
   "Competitions",
-  "Courses",
 ]);
 
 const PLAN_EVENT_CATEGORY_BY_DEADLINE_TYPE: Record<
@@ -1669,6 +1667,29 @@ const PLAN_OPPORTUNITY_CATEGORY_BY_MEMORY_CATEGORY: Record<
   Articles: "Events",
   Scholarships: "Scholarships",
 };
+
+/**
+ * Recommended next-step tasks for a detected opportunity type. Bounded to a
+ * small, clearly useful set so ordinary sentences are never converted into
+ * action items. Only "Submit application" carries a due date (the application
+ * deadline); the rest are recommendations without a hard due date.
+ */
+function recommendedOpportunityTasks(category: PlanOpportunity["category"]): string[] {
+  switch (category) {
+    case "Internships":
+      return ["Prepare resume", "Update LinkedIn profile", "Prepare cover letter", "Submit application"];
+    case "Scholarships":
+      return ["Check eligibility", "Collect required documents", "Prepare application", "Submit application"];
+    case "Hackathons":
+      return ["Register for hackathon", "Find teammates", "Choose project idea", "Prepare project presentation"];
+    case "Competitions":
+      return ["Review rules", "Prepare entry", "Submit entry"];
+    case "Jobs":
+      return ["Prepare resume", "Update LinkedIn profile", "Prepare cover letter", "Submit application"];
+    default:
+      return [];
+  }
+}
 
 /**
  * Re-derive a deadline's effective type. The deterministic parser can label an
@@ -1734,9 +1755,6 @@ export function planWorkspaceRecords(input: WorkspacePlanInput): WorkspacePlan {
     type: effectiveDeadlineType(d),
   }));
 
-  const eventDeadlines = reclassified.filter(
-    (r) => r.type === "event" && r.deadline.isConfirmed
-  );
   const applicationDeadlines = reclassified.filter(
     (r) => r.type === "application" && r.deadline.isConfirmed
   );
@@ -1749,8 +1767,12 @@ export function planWorkspaceRecords(input: WorkspacePlanInput): WorkspacePlan {
       !(achievementSignal && r.type === "other")
   );
 
-  // 1. Calendar events — only genuine event occurrences with a future date.
-  for (const { deadline } of eventDeadlines) {
+  // 1. Calendar events — every confirmed future deadline appears on the
+  //    Calendar (events, applications, registrations, tasks, courses).
+  const calendarDeadlines = reclassified.filter(
+    (r) => r.deadline.isConfirmed
+  );
+  for (const { deadline } of calendarDeadlines) {
     const time = Date.parse(deadline.deadlineISO);
     if (!Number.isFinite(time) || time <= safeNowMs) continue;
     const key = `calendar:${deadline.deadlineISO}:${deadline.eventName}`;
@@ -1812,8 +1834,14 @@ export function planWorkspaceRecords(input: WorkspacePlanInput): WorkspacePlan {
 
   // 5. Opportunity — AI signal OR deterministic content signal.
   if (opportunitySignal) {
-    const oppCategory =
-      PLAN_OPPORTUNITY_CATEGORY_BY_MEMORY_CATEGORY[input.category] ?? "Events";
+    const haystack = `${input.title} ${input.summary ?? ""}`.toLowerCase();
+    // Prefer the most specific opportunity category signaled by the content.
+    let oppCategory = PLAN_OPPORTUNITY_CATEGORY_BY_MEMORY_CATEGORY[input.category] ?? "Events";
+    if (/\binternship\b/i.test(haystack)) oppCategory = "Internships";
+    else if (/\bscholarship\b/i.test(haystack)) oppCategory = "Scholarships";
+    else if (/\bhackathon\b/i.test(haystack)) oppCategory = "Hackathons";
+    else if (/\bcompetition\b/i.test(haystack)) oppCategory = "Competitions";
+    else if (/\bfellowship\b/i.test(haystack)) oppCategory = "Scholarships";
     const oppDeadline =
       applicationDeadlines[0]?.deadline.deadlineISO ??
       taskDeadlines[0]?.deadline.deadlineISO ??
@@ -1830,6 +1858,32 @@ export function planWorkspaceRecords(input: WorkspacePlanInput): WorkspacePlan {
       priority,
     });
     intended.push(`opportunity: "${safeTitle}" (${oppCategory})`);
+
+    // 5b. Recommended next-step tasks for the detected opportunity type.
+    const appDeadline =
+      applicationDeadlines[0]?.deadline.deadlineISO ?? null;
+    for (const title of recommendedOpportunityTasks(oppCategory)) {
+      const isSubmit = /submit\s+application/i.test(title);
+      const key = isSubmit && appDeadline
+        ? `action:app:${appDeadline}`
+        : `action:ai:${title}`;
+      if (actionKeys.has(key)) continue;
+      actionKeys.add(key);
+      actionItems.push({
+        title: title.trim().slice(0, 160),
+        category:
+          oppCategory === "Internships" || oppCategory === "Jobs"
+            ? "Career"
+            : oppCategory === "Scholarships"
+              ? "Education"
+              : oppCategory === "Hackathons"
+                ? "Hackathons"
+                : "General",
+        dueAt: isSubmit && appDeadline ? appDeadline : null,
+        priority: isSubmit ? "High" : "Medium",
+      });
+      intended.push(`action_item(recommended): "${title}"`);
+    }
   }
 
   // 6. Achievement — AI signal OR deterministic content signal.

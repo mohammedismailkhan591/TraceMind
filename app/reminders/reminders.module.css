@@ -722,6 +722,37 @@
   overflow-wrap: anywhere;
 }
 
+.relatedTasks {
+  margin: 6px 0 0;
+}
+
+.relatedTasksLabel {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--tm-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.relatedTasksList {
+  margin: 0;
+  padding: 0 0 0 16px;
+  color: var(--tm-text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.relatedTaskItem {
+  margin: 0 0 2px;
+  color: var(--tm-text-soft, var(--tm-text));
+}
+
+:global(html[data-theme="dark"]) .relatedTaskItem {
+  color: var(--tm-text-soft, #cbd5e1);
+}
+
 .reminderBadges {
   display: inline-flex;
   align-items: center;

@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "../../lib/supabase";
 
 type CalendarEvent = {
   id: string;
+  memory_id: string | null;
   title: string;
   description: string;
   starts_at: string;
@@ -17,6 +19,7 @@ const categories = ["Personal", "Education", "Career", "Hackathons", "Events", "
 
 export default function CalendarPage() {
   const supabase = useMemo(() => createClient(), []);
+  const router = useRouter();
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"month" | "week" | "day">("month");
@@ -39,7 +42,7 @@ export default function CalendarPage() {
     if (view === "month") { start.setDate(1); start.setHours(0, 0, 0, 0); end = new Date(start.getFullYear(), start.getMonth() + 1, 1); }
     else if (view === "week") { const offset = (start.getDay() + 6) % 7; start.setDate(start.getDate() - offset); start.setHours(0, 0, 0, 0); end = new Date(start); end.setDate(start.getDate() + 7); }
     else { start.setHours(0, 0, 0, 0); end = new Date(start); end.setDate(start.getDate() + 1); }
-    const { data, error: queryError } = await supabase.from("calendar_events").select("*").gte("starts_at", start.toISOString()).lt("starts_at", end.toISOString()).order("starts_at");
+    const { data, error: queryError } = await supabase.from("calendar_events").select("*, memory_id").gte("starts_at", start.toISOString()).lt("starts_at", end.toISOString()).order("starts_at");
     if (queryError) setError(queryError.message);
     else setEvents((data || []) as CalendarEvent[]);
     setLoading(false);
@@ -66,6 +69,14 @@ export default function CalendarPage() {
     setEditing(event);
     setForm({ title: event.title, description: event.description || "", starts_at: event.starts_at.slice(0, 16), ends_at: event.ends_at?.slice(0, 16) || "", category: event.category, all_day: event.all_day });
     setOpen(true);
+  }
+
+  function openEvent(event: CalendarEvent) {
+    if (event.memory_id) {
+      router.push(`/memories/${event.memory_id}`);
+    } else {
+      openEdit(event);
+    }
   }
 
   async function saveEvent() {
@@ -103,12 +114,12 @@ export default function CalendarPage() {
       <div className="calendar-layout">
         <section className="calendar-grid-wrap">
           {loading ? <div className="loading">Loading calendar…</div> : view === "month" ? (
-            <div className="month-grid"><div className="weekday-row">{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((day) => <span key={day}>{day}</span>)}</div><div className="days-grid">{monthDays.map((day) => { const dayEvents = events.filter((event) => new Date(event.starts_at).toDateString() === day.toDateString()); return <button type="button" key={day.toISOString()} className={`day-cell ${day.getMonth() !== cursor.getMonth() ? "muted-day" : ""}`} onDoubleClick={() => openCreate(day)} onClick={() => setCursor(day)}><span className="day-number">{day.getDate()}</span>{dayEvents.slice(0, 3).map((event) => <span key={event.id} className={`event-chip ${event.category.toLowerCase()}`} onClick={(e) => { e.stopPropagation(); openEdit(event); }}>{event.title}</span>)}</button>; })}</div></div>
+            <div className="month-grid"><div className="weekday-row">{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((day) => <span key={day}>{day}</span>)}</div><div className="days-grid">{monthDays.map((day) => { const dayEvents = events.filter((event) => new Date(event.starts_at).toDateString() === day.toDateString()); return <button type="button" key={day.toISOString()} className={`day-cell ${day.getMonth() !== cursor.getMonth() ? "muted-day" : ""}`} onDoubleClick={() => openCreate(day)} onClick={() => setCursor(day)}><span className="day-number">{day.getDate()}</span>{dayEvents.slice(0, 3).map((event) => <span key={event.id} className={`event-chip ${event.category.toLowerCase()}`} onClick={(e) => { e.stopPropagation(); openEvent(event); }}>{event.title}</span>)}</button>; })}</div></div>
           ) : (
-            <div className="agenda-view">{events.length ? events.map((event) => <button type="button" key={event.id} className="agenda-event" onClick={() => openEdit(event)}><span className="agenda-time">{event.all_day ? "All day" : new Date(event.starts_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span><span><strong>{event.title}</strong><small>{event.category}{event.description ? ` · ${event.description}` : ""}</small></span></button>) : <div className="empty"><p>Your schedule will appear here as TraceMind detects events from your captures.</p><a href="/capture" className="emptyLink">Go to Capture</a></div>}</div>
+            <div className="agenda-view">{events.length ? events.map((event) => <button type="button" key={event.id} className="agenda-event" onClick={() => openEvent(event)}><span className="agenda-time">{event.all_day ? "All day" : new Date(event.starts_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span><span><strong>{event.title}</strong><small>{event.category}{event.description ? ` · ${event.description}` : ""}</small></span></button>) : <div className="empty"><p>Your schedule will appear here as TraceMind detects events from your captures.</p><a href="/capture" className="emptyLink">Go to Capture</a></div>}</div>
           )}
         </section>
-        <aside className="upcoming"><h2>Upcoming</h2>{events.filter((event) => new Date(event.starts_at) >= new Date()).slice(0, 6).map((event) => <button type="button" key={event.id} onClick={() => openEdit(event)}><span>{new Date(event.starts_at).toLocaleDateString(undefined, { day: "2-digit", month: "short" })}</span><div><strong>{event.title}</strong><small>{event.category}</small></div></button>)}{events.length === 0 && <div className="empty"><p>Your schedule will appear here as TraceMind detects events from your captures.</p><a href="/capture" className="emptyLink">Go to Capture</a></div>}</aside>
+        <aside className="upcoming"><h2>Upcoming</h2>{events.filter((event) => new Date(event.starts_at) >= new Date()).slice(0, 6).map((event) => <button type="button" key={event.id} onClick={() => openEvent(event)}><span>{new Date(event.starts_at).toLocaleDateString(undefined, { day: "2-digit", month: "short" })}</span><div><strong>{event.title}</strong><small>{event.category}</small></div></button>)}{events.length === 0 && <div className="empty"><p>Your schedule will appear here as TraceMind detects events from your captures.</p><a href="/capture" className="emptyLink">Go to Capture</a></div>}</aside>
       </div>
 
       {open && <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}><section className="modal" role="dialog" aria-modal="true" aria-label={editing ? "Edit event" : "Add event"}><header><div><span className="eyebrow">{editing ? "EDIT EVENT" : "NEW EVENT"}</span><h2>{editing ? "Edit event" : "Add event"}</h2></div><button type="button" onClick={() => setOpen(false)}>×</button></header>{error && <div className="error">{error}</div>}<label>Title<input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Event title" /></label><label>Description<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional description" /></label><div className="form-row"><label>Start<input type="datetime-local" value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} /></label><label>End<input type="datetime-local" value={form.ends_at} onChange={(e) => setForm({ ...form, ends_at: e.target.value })} /></label></div><div className="form-row"><label>Category<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label><label className="check"><input type="checkbox" checked={form.all_day} onChange={(e) => setForm({ ...form, all_day: e.target.checked })} />All day</label></div><footer>{editing && <button type="button" className="danger" onClick={() => deleteEvent(editing.id)}>Delete</button>}<button type="button" onClick={() => setOpen(false)}>Cancel</button><button type="button" className="primary" onClick={() => void saveEvent()}>{editing ? "Save changes" : "Create event"}</button></footer></section></div>}

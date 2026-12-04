@@ -6,14 +6,12 @@ import {
   allowedMimeTypes,
   buildAnalysisPrompt,
   DEFAULT_TIME_ZONE,
-  getGeminiModelCandidates,
   isAudioMimeType,
   normalizeAnalysisResult,
   normalizeMimeType,
   normalizeTimeZone,
   validateMediaNotMisclassified,
 } from "../../../../lib/ai-analysis";
-import { callGeminiWithFallback } from "../../../../lib/gemini.js";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -320,9 +318,9 @@ export async function POST(request: Request) {
         ? await fetchPublicLinkContent(link)
         : "";
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.OPENROUTER_API_KEY;
 
-    // If Gemini is not configured, background deadline scan can still run deterministic date extraction on text/link content.
+    // If OpenRouter is not configured, background deadline scan can still run deterministic date extraction on text/link content.
     if (!apiKey) {
       if (scanOnly && (text.trim() || linkContent.trim())) {
         return NextResponse.json(
@@ -344,7 +342,7 @@ export async function POST(request: Request) {
       }
 
       return jsonError(
-        "AI is not configured. Add GEMINI_API_KEY to your environment variables.",
+        "AI is not configured. Add OPENROUTER_API_KEY to your environment variables.",
         503
       );
     }
@@ -379,18 +377,57 @@ export async function POST(request: Request) {
       });
     }
 
-    // 8. Try the configured Gemini models with reliable, testable fallback.
-    const models = getGeminiModelCandidates();
+    // 8. Call OpenRouter (free models only).
+    const userContent: any[] = [{ type: "text", text: prompt }];
+    if (fileBase64 && mimeType.startsWith("image/")) {
+      userContent.push({ type: "image_url", image_url: { url: `data:${mimeType};base64,${fileBase64}` } });
+    }
 
-    const outcome = await callGeminiWithFallback({
-      models,
-      apiKey,
-      parts,
-      generationConfig: {
-        responseMimeType: "application/json",
-        temperature: isAudioInput ? 0.1 : 0.2,
-      },
-    });
+    const outcome = await (async () => {
+      try {
+        const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+            "HTTP-Referer": process.env.NEXT_PUBLIC_SITE_URL || "https://tracemind.app",
+            "X-OpenRouter-Title": "TraceMind",
+            "X-Title": "TraceMind",
+          },
+          body: JSON.stringify({
+            model: "openrouter/free",
+            messages: [{ role: "user", content: userContent }],
+            temperature: isAudioInput ? 0.1 : 0.2,
+            max_tokens: 2048,
+            response_format: { type: "json_object" },
+            reasoning: { effort: "none" },
+          }),
+          signal: AbortSignal.timeout(45_000),
+        });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok) {
+          return { ok: false, kind: response.status === 429 ? "rate_limit" : response.status === 401 || response.status === 403 ? "config" : "unknown", status: response.status, attempts: [] };
+        }
+          const raw = payload?.choices?.[0]?.message?.content;
+          const finishReason = payload?.choices?.[0]?.finish_reason ?? "unknown";
+          let parsed: any = null;
+          if (typeof raw === "string") {
+            const trimmed = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+            try { parsed = JSON.parse(trimmed); } catch (e) {
+              const match = trimmed.match(/\{[\s\S]*\}/);
+              if (match) {
+                try { parsed = JSON.parse(match[0]); } catch { parsed = null; }
+              }
+              console.error("OpenRouter analyze parse:", "finish_reason=" + finishReason, "content_type=" + typeof raw, "content_length=" + trimmed.length, "parse_error=" + (e instanceof Error ? e.message : "unknown"));
+            }
+          }
+          console.error("OpenRouter analyze response:", "model=" + (payload?.model || "openrouter/free"), "status=" + response.status, "finish_reason=" + finishReason, "content_type=" + typeof raw, "content_length=" + (typeof raw === "string" ? raw.length : 0));
+        if (parsed && typeof parsed === "object") return { ok: true, payload: parsed, attempts: [] };
+        return { ok: false, kind: "invalid_json", status: response.status, attempts: [] };
+      } catch {
+        return { ok: false, kind: "timeout", status: undefined, attempts: [] };
+      }
+    })();
 
     const buildDeterministicResult = () =>
       normalizeAnalysisResult(
@@ -419,13 +456,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Safe server-side log: model + status + failure kind only. Never the key.
-    console.error(
-      "Gemini analysis failed:",
-      outcome.attempts
-        .map((attempt) => `${attempt.model}:${attempt.status}:${attempt.kind}`)
-        .join(", ")
-    );
+    console.error("OpenRouter analysis failed:", outcome.kind, outcome.status);
 
     const hasDeterministicSource = Boolean(text.trim() || linkContent.trim());
 

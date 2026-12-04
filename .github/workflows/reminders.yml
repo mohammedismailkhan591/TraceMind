@@ -1,0 +1,48 @@
+name: TraceMind reminder delivery
+
+# External scheduler for TraceMind deadline reminders.
+#
+# Vercel's Hobby plan only allows a single daily cron, which is not frequent
+# enough for the 7-hour / 1-hour / at-deadline reminder windows. This GitHub
+# Actions workflow is a free, compatible external scheduler that authenticates
+# to the existing server-side cron endpoint every 5 minutes. Delivery still
+# happens entirely on the server; no browser or open tab is required.
+#
+# Required repository secrets:
+#   APP_URL      - e.g. https://your-deployment.vercel.app
+#   CRON_SECRET  - the same CRON_SECRET configured in the deployment
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: tracemind-reminders
+  cancel-in-progress: false
+
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Trigger reminder delivery
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL or CRON_SECRET secret is not configured." >&2
+            exit 1
+          fi
+          status=$(curl --silent --show-error --output response.json --write-out "%{http_code}" \
+            --max-time 55 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/reminders")
+          echo "HTTP ${status}"
+          cat response.json
+          echo
+          if [ "$status" != "200" ]; then
+            echo "Reminder cron returned a non-200 status." >&2
+            exit 1
+          fi

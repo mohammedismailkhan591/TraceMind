@@ -8,12 +8,12 @@ import {
   DEFAULT_TIME_ZONE,
   getGeminiModelCandidates,
   isAudioMimeType,
-  isRetryableModelError,
   normalizeAnalysisResult,
   normalizeMimeType,
   normalizeTimeZone,
   validateMediaNotMisclassified,
 } from "../../../../lib/ai-analysis";
+import { callGeminiWithFallback } from "../../../../lib/gemini.js";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -21,10 +21,6 @@ export const maxDuration = 60;
 const MAX_BASE64_LENGTH = 12_000_000;
 const MAX_TEXT_LENGTH = 30_000;
 const MAX_LINK_TEXT_LENGTH = 15_000;
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 function isDisallowedHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
@@ -383,224 +379,104 @@ export async function POST(request: Request) {
       });
     }
 
-    // 8. Try the configured Gemini models.
+    // 8. Try the configured Gemini models with reliable, testable fallback.
     const models = getGeminiModelCandidates();
 
-    let finalPayload: any = null;
-    let lastStatus = 502;
-    let lastMessage = "";
-    let successful = false;
+    const outcome = await callGeminiWithFallback({
+      models,
+      apiKey,
+      parts,
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: isAudioInput ? 0.1 : 0.2,
+      },
+    });
 
-    for (const model of models) {
-      // Retry transient server failures once for each model.
-      for (let attempt = 0; attempt < 2; attempt++) {
-        let response: Response;
-
-        try {
-          const modelUrl =
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-          response = await fetch(modelUrl, {
-            method: "POST",
-
-            headers: {
-              "Content-Type": "application/json",
-            },
-
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: "user",
-                  parts,
-                },
-              ],
-
-              generationConfig: {
-                responseMimeType: "application/json",
-                temperature: isAudioInput ? 0.1 : 0.2,
-              },
-            }),
-
-            signal: AbortSignal.timeout(15_000),
-          });
-        } catch (error) {
-          lastStatus = 503;
-
-          lastMessage =
-            error instanceof Error &&
-            error.name === "TimeoutError"
-              ? "The AI provider request timed out."
-              : "Could not connect to the AI provider.";
-
-          if (attempt === 0) {
-            await sleep(700);
-            continue;
-          }
-
-          break;
+    const buildDeterministicResult = () =>
+      normalizeAnalysisResult(
+        {
+          title: "",
+          summary: "",
+          extractedText: text || linkContent,
+          deadlineISO: null,
+          deadlines: [],
+        },
+        {
+          timeZone: userTimeZone,
+          referenceNow,
+          sourceTexts: [text, linkContent],
         }
+      );
 
-        const payload = await response
-          .json()
-          .catch(() => null);
-
-        if (response.ok) {
-          finalPayload = payload;
-          successful = true;
-          break;
-        }
-
-        lastStatus = response.status;
-
-        lastMessage =
-          typeof payload?.error?.message === "string"
-            ? payload.error.message
-            : "Unknown provider error";
-
-        console.error(
-          `Gemini model ${model} returned HTTP ${response.status}.`
-        );
-
-        const retryable = isRetryableModelError(
-          response.status,
-          lastMessage
-        );
-
-        if (!retryable) {
-          break;
-        }
-
-        const temporaryServerFailure = [
-          408,
-          429,
-          500,
-          502,
-          503,
-          504,
-        ].includes(response.status);
-
-        if (
-          attempt === 0 &&
-          temporaryServerFailure
-        ) {
-          await sleep(700);
-          continue;
-        }
-
-        break;
-      }
-
-      if (successful) {
-        break;
-      }
-
-      if (
-        !isRetryableModelError(
-          lastStatus,
-          lastMessage
-        )
-      ) {
-        break;
-      }
-    }
-
-    // 9. Return deterministic text fallback on scanOnly if available, else a safe error.
-    if (!successful || !finalPayload) {
-      if (scanOnly && (text.trim() || linkContent.trim())) {
-        return NextResponse.json(
-          normalizeAnalysisResult(
-            {
-              title: "",
-              summary: "",
-              extractedText: text || linkContent,
-              deadlineISO: null,
-              deadlines: [],
-            },
-            {
-              timeZone: userTimeZone,
-              referenceNow,
-              sourceTexts: [text, linkContent],
-            }
-          )
-        );
-      }
-
-      let clientMessage =
-        "AI analysis is temporarily unavailable. Please try again.";
-
-      let status = 502;
-
-      if (
-        lastStatus === 401 ||
-        lastStatus === 403
-      ) {
-        clientMessage =
-          "AI configuration error. Check your Gemini API key.";
-
-        status = 503;
-      } else if (lastStatus === 429) {
-        clientMessage =
-          "The AI service is busy or rate-limited. Please try again shortly.";
-
-        status = 429;
-      } else if (lastStatus === 400) {
-        clientMessage =
-          "The AI service could not process this file or request. Check the file format and try again.";
-
-        status = 400;
-      } else if (lastStatus === 413) {
-        clientMessage =
-          "The uploaded content is too large for AI analysis.";
-
-        status = 413;
-      }
-
-      return jsonError(clientMessage, status);
-    }
-
-    // 10. Extract the model's response.
-    const raw =
-      finalPayload?.candidates?.[0]?.content?.parts
-        ?.map(
-          (part: { text?: string }) =>
-            part.text ?? ""
-        )
-        .join("");
-
-    if (
-      typeof raw !== "string" ||
-      !raw.trim()
-    ) {
-      return jsonError(
-        "AI returned an empty result. Please try again.",
-        502
+    // 9. Primary/secondary success: normalize the model payload.
+    if (outcome.ok) {
+      return NextResponse.json(
+        normalizeAnalysisResult(outcome.payload, {
+          timeZone: userTimeZone,
+          referenceNow,
+          sourceTexts: [text, linkContent],
+        })
       );
     }
 
-    let parsed: Record<string, unknown>;
-
-    try {
-      const cleanedRaw = raw
-        .trim()
-        .replace(/^```(?:json)?\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .trim();
-      parsed = JSON.parse(cleanedRaw);
-    } catch {
-      return jsonError(
-        "AI returned an unreadable result. Please try again.",
-        502
-      );
-    }
-
-    // 11. Return normalized analysis data with smart deadline intelligence.
-    return NextResponse.json(
-      normalizeAnalysisResult(parsed, {
-        timeZone: userTimeZone,
-        referenceNow,
-        sourceTexts: [text, linkContent],
-      })
+    // Safe server-side log: model + status + failure kind only. Never the key.
+    console.error(
+      "Gemini analysis failed:",
+      outcome.attempts
+        .map((attempt) => `${attempt.model}:${attempt.status}:${attempt.kind}`)
+        .join(", ")
     );
+
+    const hasDeterministicSource = Boolean(text.trim() || linkContent.trim());
+
+    // 10. Deterministic extraction fallback tier: degrade gracefully instead of
+    // losing the captured memory when a text/link source is available. Config
+    // and payload-size errors cannot be recovered deterministically.
+    const canDegrade =
+      hasDeterministicSource &&
+      outcome.kind !== "config" &&
+      outcome.kind !== "too_large";
+
+    if (canDegrade || (scanOnly && hasDeterministicSource)) {
+      return NextResponse.json({
+        ...buildDeterministicResult(),
+        degraded: true,
+        degradedReason: outcome.kind,
+      });
+    }
+
+    // 11. Map the final failure kind to a safe client message and status.
+    let clientMessage =
+      "AI analysis is temporarily unavailable. Please try again.";
+    let status = 502;
+
+    if (outcome.kind === "config") {
+      clientMessage = "AI configuration error. Check your Gemini API key.";
+      status = 503;
+    } else if (outcome.kind === "rate_limit") {
+      clientMessage =
+        "The AI service is busy or rate-limited. Please try again shortly.";
+      status = 429;
+    } else if (outcome.kind === "too_large") {
+      clientMessage = "The uploaded content is too large for AI analysis.";
+      status = 413;
+    } else if (outcome.kind === "bad_request") {
+      clientMessage =
+        "The AI service could not process this file or request. Check the file format and try again.";
+      status = 400;
+    } else if (outcome.kind === "timeout") {
+      clientMessage = "The AI provider request timed out. Please try again.";
+      status = 504;
+    } else if (outcome.kind === "invalid_json") {
+      clientMessage = "AI returned an unreadable result. Please try again.";
+      status = 502;
+    } else if (outcome.kind === "model_unavailable") {
+      clientMessage =
+        "No AI model is currently available. Please try again shortly.";
+      status = 503;
+    }
+
+    return jsonError(clientMessage, status);
   } catch (error) {
     console.error(
       "TraceMind AI analysis failed:",

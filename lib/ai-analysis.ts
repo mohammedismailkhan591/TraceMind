@@ -279,11 +279,16 @@ export function isRetryableModelError(
 export function getGeminiModelCandidates(): string[] {
   const configuredModel = process.env.GEMINI_MODEL?.trim();
 
+  // Verified against the live Gemini generateContent API. Only models that
+  // returned a non-404 response are listed here, in priority order:
+  //   1. gemini-3.8-flash      (primary)
+  //   2. gemini-3.5-flash-lite (secondary)
+  // Legacy IDs (gemini-2.5-flash, gemini-2.0-flash, gemini-1.5-flash) now
+  // return HTTP 404 and must not be used as candidates.
   const candidates = [
     configuredModel,
     "gemini-3.8-flash",
     "gemini-3.5-flash-lite",
-    "gemini-2.5-flash",
   ].filter((model): model is string => Boolean(model));
 
   return [...new Set(candidates)];

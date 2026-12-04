@@ -8,6 +8,11 @@ import {
   sendIdempotentReminderEmail,
   shouldSendDeadlineEmail,
 } from "../../../../lib/deadline-reminders.js";
+import {
+  MAX_DELIVERY_ATTEMPTS,
+  computeRetryDelayMs,
+  isPermanentFailure,
+} from "../../../../lib/delivery-engine.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,10 +44,19 @@ type NotificationPreferences = {
   timezone?: string;
   push_notifications?: boolean;
   in_app_notifications?: boolean;
+  email_suppressed?: boolean;
 };
 
 const APP_TIME_ZONE = "Asia/Kolkata";
 const CLAIM_TIMEOUT_MS = 15 * 60 * 1000;
+const TERMINAL_DELIVERY_STATUSES = new Set([
+  "sent",
+  "delivered",
+  "skipped",
+  "permanently_failed",
+  "bounced",
+  "complained",
+]);
 
 function jsonResponse(body: Record<string, unknown>, status = 200) {
   return NextResponse.json(body, { status });
@@ -266,7 +280,7 @@ export async function GET(request: Request) {
 
       const { data: preferences, error: preferencesError } = await supabase
         .from("notification_preferences")
-        .select("email_notifications,deadline_reminders,push_notifications,in_app_notifications,timezone")
+        .select("email_notifications,deadline_reminders,push_notifications,in_app_notifications,timezone,email_suppressed")
         .eq("user_id", reminder.user_id)
         .maybeSingle();
       if (preferencesError) throw new Error(`Could not read notification preferences: ${preferencesError.message}`);
@@ -316,11 +330,11 @@ export async function GET(request: Request) {
         if (deliveryInsertError) throw new Error(`Could not record push delivery: ${deliveryInsertError.message}`);
         const { data: priorDelivery, error: priorError } = await supabase.from("notification_deliveries").select("status,attempts,updated_at").eq("reminder_id", reminder.id).eq("channel", "push").maybeSingle();
         if (priorError) throw new Error(`Could not inspect push delivery: ${priorError.message}`);
-        if (priorDelivery?.status !== "sent" && priorDelivery?.status !== "skipped") {
-          const pushRetryAfter = new Date(now.getTime() - Math.min(24, 2 ** Math.max(0, (priorDelivery?.attempts ?? 0) - 1)) * 60 * 60 * 1000).toISOString();
+        if (!TERMINAL_DELIVERY_STATUSES.has(priorDelivery?.status ?? "")) {
+          const pushRetryAfter = new Date(now.getTime() - computeRetryDelayMs(priorDelivery?.attempts ?? 0)).toISOString();
           const { data: claim, error: claimError } = await supabase.from("notification_deliveries")
             .update({ status: "processing", attempts: (priorDelivery?.attempts ?? 0) + 1, updated_at: nowIso, last_error: null })
-            .eq("reminder_id", reminder.id).eq("channel", "push").or(`status.eq.pending,and(status.eq.failed,updated_at.lt.${pushRetryAfter})`).select("id").maybeSingle();
+            .eq("reminder_id", reminder.id).eq("channel", "push").or(`status.eq.pending,and(status.eq.failed,attempts.lt.${MAX_DELIVERY_ATTEMPTS},updated_at.lt.${pushRetryAfter})`).select("id").maybeSingle();
           if (claimError) throw new Error(`Could not claim push delivery: ${claimError.message}`);
           if (claim) {
             try {
@@ -331,18 +345,23 @@ export async function GET(request: Request) {
               if (markError) throw new Error(`Push delivered but status update failed: ${markError.message}`);
             } catch (pushError) {
               const message = errorMessage(pushError).slice(0, 1000);
-              const { error: markError } = await supabase.from("notification_deliveries").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", claim.id);
+              const exhausted = (priorDelivery?.attempts ?? 0) + 1 >= MAX_DELIVERY_ATTEMPTS;
+              const permanent = isPermanentFailure("push", pushError) || exhausted;
+              const { error: markError } = await supabase.from("notification_deliveries").update({ status: permanent ? "permanently_failed" : "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", claim.id);
               if (markError) console.error("Could not record push failure:", markError.message);
               console.error(`Push delivery failed for reminder ${reminder.id}:`, message);
-              pushFailurePending = true;
+              pushFailurePending = !permanent;
             }
-          } else pushFailurePending = priorDelivery?.status !== "sent" && priorDelivery?.status !== "skipped";
+          } else pushFailurePending = !TERMINAL_DELIVERY_STATUSES.has(priorDelivery?.status ?? "");
         }
       }
 
-      if (!shouldSendDeadlineEmail(preference)) {
+      if (!shouldSendDeadlineEmail(preference) || preference?.email_suppressed === true) {
+        const reason = preference?.email_suppressed === true
+          ? "Email suppressed after a bounce or complaint."
+          : null;
         const { error: logError } = await supabase.from("notification_deliveries").upsert({
-          reminder_id: reminder.id, channel: "email", status: "skipped", idempotency_key: `reminder:${reminder.id}:email`, updated_at: nowIso,
+          reminder_id: reminder.id, channel: "email", status: "skipped", idempotency_key: `reminder:${reminder.id}:email`, last_error: reason, updated_at: nowIso,
         }, { onConflict: "reminder_id,channel", ignoreDuplicates: true });
         if (logError) throw new Error(`Could not record email preference: ${logError.message}`);
         const { error } = await supabase.from("reminders")
@@ -384,23 +403,31 @@ export async function GET(request: Request) {
       const { data: emailPrior, error: emailPriorError } = await supabase.from("notification_deliveries").select("id,status,attempts,updated_at")
         .eq("reminder_id", reminder.id).eq("channel", "email").maybeSingle();
       if (emailPriorError) throw new Error(`Could not inspect email delivery: ${emailPriorError.message}`);
-      if (emailPrior?.status !== "sent") {
-        const emailRetryAfter = new Date(now.getTime() - Math.min(24, 2 ** Math.max(0, (emailPrior?.attempts ?? 0) - 1)) * 60 * 60 * 1000).toISOString();
+      if (!TERMINAL_DELIVERY_STATUSES.has(emailPrior?.status ?? "")) {
+        const emailRetryAfter = new Date(now.getTime() - computeRetryDelayMs(emailPrior?.attempts ?? 0)).toISOString();
         const { data: emailClaim, error: emailClaimError } = await supabase.from("notification_deliveries")
           .update({ status: "processing", attempts: (emailPrior?.attempts ?? 0) + 1, updated_at: nowIso, last_error: null })
-          .eq("id", emailPrior?.id).or(`status.eq.pending,and(status.eq.failed,updated_at.lt.${emailRetryAfter})`).select("id").maybeSingle();
+          .eq("id", emailPrior?.id).or(`status.eq.pending,and(status.eq.failed,attempts.lt.${MAX_DELIVERY_ATTEMPTS},updated_at.lt.${emailRetryAfter})`).select("id").maybeSingle();
         if (emailClaimError) throw new Error(`Could not claim email delivery: ${emailClaimError.message}`);
         if (emailClaim) {
           try {
-            await sendIdempotentReminderEmail({ apiKey: resendApiKey!, from: reminderFromEmail!, to: recipient, reminderId: reminder.id, title: reminderTitle, html });
-            const { error: emailMarkError } = await supabase.from("notification_deliveries").update({ status: "sent", sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", emailClaim.id);
+            const sentEmail = await sendIdempotentReminderEmail({ apiKey: resendApiKey!, from: reminderFromEmail!, to: recipient, reminderId: reminder.id, title: reminderTitle, html });
+            const providerMessageId = (sentEmail as { id?: string } | null)?.id ?? null;
+            const { error: emailMarkError } = await supabase.from("notification_deliveries").update({ status: "sent", provider_message_id: providerMessageId, sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", emailClaim.id);
             if (emailMarkError) throw new Error(`Email delivered but delivery log update failed: ${emailMarkError.message}`);
           } catch (emailError) {
             const message = errorMessage(emailError).slice(0, 1000);
-            await supabase.from("notification_deliveries").update({ status: "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", emailClaim.id);
-            throw emailError;
+            const exhausted = (emailPrior?.attempts ?? 0) + 1 >= MAX_DELIVERY_ATTEMPTS;
+            const permanent = isPermanentFailure("email", emailError) || exhausted;
+            await supabase.from("notification_deliveries").update({ status: permanent ? "permanently_failed" : "failed", last_error: message, updated_at: new Date().toISOString() }).eq("id", emailClaim.id);
+            if (permanent) {
+              emailFailurePending = false;
+            } else {
+              emailFailurePending = true;
+              throw emailError;
+            }
           }
-        } else emailFailurePending = emailPrior?.status !== "sent";
+        } else emailFailurePending = !TERMINAL_DELIVERY_STATUSES.has(emailPrior?.status ?? "");
       }
 
       const { error: sentError } = await supabase.from("reminders")

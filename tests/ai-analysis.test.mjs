@@ -69,7 +69,10 @@ test('getGeminiModelCandidates returns verified Gemini models in priority order'
   assert.ok(Array.isArray(models) && models.length >= 2);
   assert.equal(models[0], 'gemini-3.8-flash');
   assert.ok(models.includes('gemini-3.5-flash-lite'));
-  assert.ok(models.includes('gemini-2.5-flash'));
+  // Legacy IDs now return HTTP 404 from the live API and must not be candidates.
+  assert.ok(!models.includes('gemini-2.5-flash'));
+  assert.ok(!models.includes('gemini-2.0-flash'));
+  assert.ok(!models.includes('gemini-1.5-flash'));
 });
 
 test('Audio MIME types are normalized properly for provider API', () => {

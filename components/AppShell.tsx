@@ -22,6 +22,8 @@ import {
   deduplicateNotifications,
   normalizeIsRead,
 } from "../lib/notifications";
+import { checkAndRecoverPushSubscription } from "../lib/push/client";
+import { getVapidConfig } from "../lib/push/config.js";
 
 export type { NotificationItem, NotificationType };
 export { normalizeIsRead, normalizeNotification, calculateUnreadCount };
@@ -88,6 +90,10 @@ export default function AppShell({ children }: AppShellProps) {
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(
     "default"
   );
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushRecoveryAttempted, setPushRecoveryAttempted] = useState(false);
+  const [showIosInstallBanner, setShowIosInstallBanner] = useState(false);
+  const [iosBannerDismissed, setIosBannerDismissed] = useState(false);
 
   const desktopNotificationRef = useRef<HTMLDivElement>(null);
   const mobileNotificationRef = useRef<HTMLDivElement>(null);
@@ -105,6 +111,16 @@ export default function AppShell({ children }: AppShellProps) {
     };
     window.addEventListener("tracemind-theme-updated", syncPreference);
     return () => window.removeEventListener("tracemind-theme-updated", syncPreference);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const dismissed = localStorage.getItem("tracemind-ios-banner-dismissed") === "true";
+      setIosBannerDismissed(dismissed);
+    } catch {
+      // Ignore localStorage access errors
+    }
   }, []);
 
   const unreadCount = calculateUnreadCount(notifications);
@@ -182,6 +198,94 @@ export default function AppShell({ children }: AppShellProps) {
 
     setPermission(window.Notification.permission);
   }, []);
+
+  // Recover push subscription when user is signed in and has permission granted.
+  useEffect(() => {
+    if (signedIn !== true || !isSupabaseConfigured() || pushRecoveryAttempted) return;
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (window.Notification.permission !== "granted") return;
+
+    let active = true;
+
+    const recoverSubscription = async () => {
+      try {
+        const supabase = createClient();
+        const { data: authData } = await supabase.auth.getUser();
+        if (!active || !authData.user) return;
+
+        const userId = authData.user.id;
+
+        // Check user's push notification preference
+        const { data: preferences } = await supabase
+          .from("notification_preferences")
+          .select("push_notifications")
+          .eq("user_id", userId)
+          .maybeSingle();
+
+        const pushEnabled = preferences?.push_notifications !== false;
+        if (!pushEnabled) {
+          if (active) setPushRecoveryAttempted(true);
+          return;
+        }
+
+        const { publicKey } = getVapidConfig();
+        const result = await checkAndRecoverPushSubscription(publicKey);
+
+        if (active) {
+          setPushSubscribed(result.subscribed);
+          setPushRecoveryAttempted(true);
+          if (!result.subscribed && result.error) {
+            console.info("Push subscription recovery skipped:", result.error);
+          }
+        }
+      } catch (err) {
+        if (active) {
+          setPushRecoveryAttempted(true);
+          console.error("Push subscription recovery failed:", err);
+        }
+      }
+    };
+
+    void recoverSubscription();
+
+    return () => {
+      active = false;
+    };
+  }, [signedIn, pushRecoveryAttempted]);
+
+  // Detect iOS and show Home Screen install guidance for push notifications.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (iosBannerDismissed) return;
+
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || (window.navigator as any).standalone === true;
+    const isSupportedIOS = isIOS && (navigator as any).serviceWorker && "PushManager" in window;
+
+    if (isSupportedIOS && !isStandalone) {
+      // Check if user has push notifications enabled in preferences
+      if (signedIn === true && isSupabaseConfigured()) {
+        const supabase = createClient();
+        supabase.auth.getUser().then(({ data: { user } }) => {
+          if (user) {
+            supabase
+              .from("notification_preferences")
+              .select("push_notifications")
+              .eq("user_id", user.id)
+              .maybeSingle()
+              .then(({ data: preferences }) => {
+                if (preferences?.push_notifications !== false) {
+                  setShowIosInstallBanner(true);
+                }
+              });
+          }
+        });
+      } else {
+        // Show for anonymous users too, they might sign in
+        setShowIosInstallBanner(true);
+      }
+    }
+  }, [signedIn, iosBannerDismissed]);
 
   // Load notifications and listen for new records in Supabase.
   useEffect(() => {
@@ -925,6 +1029,34 @@ export default function AppShell({ children }: AppShellProps) {
           </>
         )}
       </header>
+
+      {showIosInstallBanner && (
+        <div className={styles.iosInstallBanner} role="status" aria-live="polite">
+          <div className={styles.iosInstallBannerContent}>
+            <span className={styles.iosInstallBannerIcon} aria-hidden="true">📱</span>
+            <div className={styles.iosInstallBannerText}>
+              <strong>Enable Push Notifications on iOS</strong>
+              <p>TraceMind push notifications require adding this app to your Home Screen. Tap the Share button <span className={styles.shareIcon} aria-hidden="true">□↑</span> then <strong>Add to Home Screen</strong>.</p>
+            </div>
+            <button
+              type="button"
+              className={styles.iosInstallBannerDismiss}
+              aria-label="Dismiss iOS install guidance"
+              onClick={() => {
+                try {
+                  localStorage.setItem("tracemind-ios-banner-dismissed", "true");
+                } catch {
+                  // Ignore localStorage access errors
+                }
+                setIosBannerDismissed(true);
+                setShowIosInstallBanner(false);
+              }}
+            >
+              <CloseIcon />
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className={styles.content}>{children}</main>
 

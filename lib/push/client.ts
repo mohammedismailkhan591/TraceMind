@@ -29,6 +29,25 @@ export async function unsubscribeFromPush() {
   await subscription.unsubscribe();
 }
 
+export async function checkAndRecoverPushSubscription(publicKey: string): Promise<{ subscribed: boolean; error?: string }> {
+  if (!pushSupported()) return { subscribed: false, error: "Push not supported" };
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return { subscribed: false, error: "Permission not granted" };
+  try {
+    const registration = await navigator.serviceWorker.getRegistration("/");
+    const existing = await registration?.pushManager.getSubscription();
+    if (existing && (!existing.expirationTime || existing.expirationTime > Date.now())) {
+      const response = await fetch("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(existing.toJSON()) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "Could not synchronize push subscription with server.");
+      return { subscribed: true };
+    }
+    await subscribeToPush(publicKey);
+    return { subscribed: true };
+  } catch (err) {
+    return { subscribed: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 function decodeKey(value: string) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");

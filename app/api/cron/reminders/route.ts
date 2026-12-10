@@ -308,6 +308,10 @@ export async function GET(request: Request) {
           if (claimError) throw new Error(`Could not claim push delivery: ${claimError.message}`);
           if (claim) {
             try {
+              const { count: subCount } = await supabase.from("push_subscriptions").select("*", { count: "exact", head: true }).eq("user_id", reminder.user_id);
+              if (subCount === 0) {
+                console.info(`Push skipped: user ${reminder.user_id} has no active push subscriptions for reminder ${reminder.id}`);
+              }
               const results = await sendPushToUser(reminder.user_id, pushPayload);
               const sentToDevice = results.some((result) => result.sent);
               if (!sentToDevice && results.some((result) => result.error)) throw new Error("Push service delivery failed.");

@@ -1,5 +1,5 @@
 :global(html[data-theme="dark"]) .shell { background: #0B1120; color: #F8FAFC; }
-:global(html[data-theme="dark"]) .sidebar { background: #111827; border-right-color: rgba(255,255,255,.1); }
+:global(html[data-theme="dark"]) .sidebar { background: linear-gradient(180deg, rgba(124,117,248,.10), transparent 34%), #080b24; border-right-color: rgba(255,255,255,.1); }
 :global(html[data-theme="dark"]) .brandText strong,
 :global(html[data-theme="dark"]) .mobileBrandText,
 :global(html[data-theme="dark"]) .brandTrace,
@@ -9,7 +9,7 @@
 :global(html[data-theme="dark"]) .navLabel { color: #A1AEC2; }
 :global(html[data-theme="dark"]) .navItem { color: #A1AEC2; }
 :global(html[data-theme="dark"]) .navItem:hover { background: rgba(124,117,248,.08); color: #F8FAFC; }
-:global(html[data-theme="dark"]) .navItem.active { background: rgba(124,117,248,.14); border-color: rgba(124,117,248,.28); color: #7C75F8; }
+:global(html[data-theme="dark"]) .navItem.active { background: linear-gradient(135deg, #7c75f8, #6d5cff); border-color: transparent; color: #fff; box-shadow: 0 8px 20px rgba(124,117,248,.35), inset 0 1px 0 rgba(255,255,255,0.25); }
 :global(html[data-theme="dark"]) .sidebarBottom { border-top-color: rgba(255,255,255,.1); }
 :global(html[data-theme="dark"]) .profileLink:hover { background: rgba(124,117,248,.08); }
 :global(html[data-theme="dark"]) .profileIcon { background: rgba(124,117,248,.14); color: #7C75F8; }
@@ -35,7 +35,7 @@
 :global(html[data-theme="dark"]) .desktopAssistantShortcut { background: #242044; border-color: rgba(124,117,248,.28); color: #C4BFFF; }
 :global(html[data-theme="dark"]) .mobileSignOut { background: rgba(239,68,68,.12); border-color: rgba(248,113,113,.22); color: #FCA5A5; }
 :global(html[data-theme="dark"]) .mobileNavItem { color: #A1AEC2; }
-:global(html[data-theme="dark"]) .mobileNavActive { color: #7C75F8; }
+:global(html[data-theme="dark"]) .mobileNavActive { color: #A78BFA; }
 :global(html[data-theme="dark"]) .notificationBell { background: #151F32; border-color: rgba(255,255,255,.1); color: #A1AEC2; }
 :global(html[data-theme="dark"]) .notificationBell:hover,
 :global(html[data-theme="dark"]) .notificationBellActive { background: #151F32; border-color: rgba(124,117,248,.42); color: #7C75F8; }
@@ -62,7 +62,7 @@
 :global(html[data-theme="dark"]) .notificationFooter button,
 :global(html[data-theme="dark"]) .notificationAction { color: #7C75F8; }
 :global(html[data-theme="dark"]) .notificationEmpty { color: #A1AEC2; }
-:global(html[data-theme="dark"]) .navItem.active svg { stroke: #7C75F8; }
+:global(html[data-theme="dark"]) .navItem.active svg { stroke: #fff; }
 :global(html[data-theme="dark"]) .profileIcon {
   background: linear-gradient(135deg, rgba(124,117,248,0.14), rgba(124,117,248,0.08));
   color: #7C75F8;
@@ -120,7 +120,7 @@
   width: 248px;
   flex-direction: column;
   padding: 20px 16px 16px;
-  background: var(--sidebar-bg);
+  background: linear-gradient(180deg, rgba(124,58,237,.06), transparent 32%), var(--sidebar-bg);
   border-right: 1px solid var(--border-color);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -182,9 +182,10 @@
 
 .brandText strong {
   color: var(--text-primary);
+  font-family: var(--font-sora), Geist, Inter, ui-sans-serif, system-ui, sans-serif;
   font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
+  font-weight: 600;
+  letter-spacing: -0.5px;
 }
 
 .brandText span {
@@ -235,6 +236,7 @@
 .navItem:hover {
   background: var(--hover-bg);
   color: var(--text-primary);
+  transform: translateX(2px);
 }
 
 .navItem svg {
@@ -249,13 +251,13 @@
 }
 
 .navItem.active {
-  background: var(--nav-active-bg);
-  border-color: var(--border-color);
-  color: var(--text-primary);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.4);
+  background: linear-gradient(135deg, #7c3aed, #6d5cff);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(124,58,237,.28), inset 0 1px 0 rgba(255,255,255,0.25);
 }
 
-.navItem.active svg { stroke: #4f46e5; }
+.navItem.active svg { stroke: #fff; }
 
 .sidebarBottom {
   margin-top: auto;
@@ -289,8 +291,8 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(135deg, rgba(91, 92, 230, 0.12), rgba(124, 58, 237, 0.08));
-  color: #4f46e5;
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.12), rgba(124, 58, 237, 0.08));
+  color: #7c3aed;
   width: 38px;
   height: 38px;
   flex: 0 0 38px;
@@ -355,13 +357,13 @@
 }
 
 .signupButton {
-  background: linear-gradient(135deg, #5b5ce6 0%, #4338ca 100%);
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
   color: #fff;
-  box-shadow: 0 12px 24px rgba(91, 92, 230, 0.2);
+  box-shadow: 0 12px 24px rgba(124, 58, 237, 0.2);
 }
 
 .signupButton:hover {
-  background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+  background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
 }
 
 .content {
@@ -393,7 +395,7 @@
   font-size: 18px;
   font-weight: 800;
   letter-spacing: -0.08em;
-  box-shadow: 0 8px 20px rgba(91, 92, 230, 0.24);
+  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.24);
 }
 
 .mobileBrandText {
@@ -421,9 +423,9 @@
   height: 37px;
   padding: 0 12px;
   border-radius: 11px;
-  background: linear-gradient(135deg, #5b5ce6 0%, #4338ca 100%);
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
   color: #fff;
-  box-shadow: 0 12px 22px rgba(91, 92, 230, 0.22);
+  box-shadow: 0 12px 22px rgba(124, 58, 237, 0.22);
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
@@ -473,17 +475,17 @@
   flex: none;
 }
 
-.mobileNavActive { color: #4f46e5; }
-.mobileCaptureItem { color: #4f46e5; gap: 3px; }
+.mobileNavActive { color: #7c3aed; }
+.mobileCaptureItem { color: #7c3aed; gap: 3px; }
 .mobileCaptureIcon {
   display: grid;
   place-items: center;
   width: 38px;
   height: 31px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #5b5ce6 0%, #4338ca 100%);
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
   color: #fff;
-  box-shadow: 0 8px 18px rgba(91, 92, 230, 0.22);
+  box-shadow: 0 8px 18px rgba(124, 58, 237, 0.22);
 }
 
 .mobileCaptureIcon svg { width: 20px; height: 20px; }
@@ -535,12 +537,12 @@
 }
 .mobileMoreMenu a:hover,
 .mobileMoreMenu a:focus-visible {
-  background: rgba(91, 92, 230, 0.06);
-  color: #4338ca;
+  background: rgba(124, 58, 237, 0.06);
+  color: #6d28d9;
 }
 .mobileMoreMenu .mobileMoreActive {
-  background: rgba(91, 92, 230, 0.10);
-  color: #4338ca;
+  background: rgba(124, 58, 237, 0.10);
+  color: #6d28d9;
   font-weight: 750;
 }
 .mobileMoreMenu svg {
@@ -569,7 +571,7 @@
   place-items: center;
   overflow: hidden;
   border-radius: 12px;
-  background: rgba(91, 92, 230, .12);
+  background: rgba(124, 58, 237, .12);
   color: #5548dc;
   font-weight: 800;
 }
@@ -645,7 +647,7 @@
   }
   .mobileNav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .mobileNavItem, .mobileCaptureItem { min-height: 50px; }
-  .mobileNavActive:not(.mobileCaptureItem) { background: rgba(91, 92, 230, 0.08); }
+  .mobileNavActive:not(.mobileCaptureItem) { background: rgba(124, 58, 237, 0.08); }
   .content > * { max-width: 100%; }
 }
 
@@ -729,7 +731,7 @@
 .appearanceMenu .appearanceSelected { font-weight: 750; }
 .appearanceChoice { display: inline-flex; align-items: center; gap: 9px; }
 .appearanceChoice svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
-.desktopAssistantFloating:focus-visible, .appearanceButton:focus-visible { outline: 3px solid rgba(91,92,230,.45); outline-offset: 3px; }
+.desktopAssistantFloating:focus-visible, .appearanceButton:focus-visible { outline: 3px solid rgba(124,58,237,.45); outline-offset: 3px; }
 .mobileAssistantShortcut { display: grid; width: 38px; min-height: 38px; place-items: center; padding: 0; }
 
 .desktopAssistantShortcut,
@@ -740,7 +742,7 @@
   justify-content: center;
   gap: 8px;
   padding: 0 13px;
-  border: 1px solid rgba(91, 92, 230, .18);
+  border: 1px solid rgba(124, 58, 237, .18);
   border-radius: 13px;
   background: linear-gradient(135deg, #f5f3ff, #eef2ff);
   color: #5144ca;
@@ -758,17 +760,17 @@
 .mobileHomeHeader { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px 10px; }
 .mobileHomeBrand { display: inline-flex; width: fit-content; min-width: 0; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
 .mobileHomeBrandMark { display: grid; width: 35px; height: 35px; flex: 0 0 35px; place-items: center; border-radius: 0; background: transparent; box-shadow: none; }
-.mobileHomeBrandName { display: inline-flex; align-items: center; color: #0f172a; font-size: 16px; font-weight: 750; letter-spacing: -.04em; line-height: 1; }
-.mobileHomeBrandName span:last-child { color: #958FFF; }
+.mobileHomeBrandName { display: inline-flex; align-items: center; color: #0f172a; font-family: var(--font-sora), Geist, Inter, ui-sans-serif, system-ui, sans-serif; font-size: 16px; font-weight: 600; letter-spacing: -0.5px; line-height: 1; }
+.mobileHomeBrandName span:last-child { color: #7c3aed; }
 .mobileHomeProfile { grid-column: 1 / -1; }
 .mobileHomeProfile { display: flex; min-width: 0; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
-.mobileHomeAvatar { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; overflow: hidden; border: 1px solid rgba(91,92,230,.18); border-radius: 15px; background: linear-gradient(135deg,#eeeaff,#e5eaff); color: #5144ca; font-size: 14px; font-weight: 800; }
+.mobileHomeAvatar { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; overflow: hidden; border: 1px solid rgba(124,58,237,.18); border-radius: 15px; background: linear-gradient(135deg,#eeeaff,#e5eaff); color: #5144ca; font-size: 14px; font-weight: 800; }
 .mobileHomeAvatar img { width: 100%; height: 100%; object-fit: cover; }
 .mobileHomeProfileCopy { display: grid; min-width: 0; gap: 2px; }
 .mobileHomeProfileCopy small { overflow: hidden; color: var(--text-secondary); font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .mobileHomeProfileCopy strong { display: -webkit-box; overflow: hidden; color: var(--text-primary); font-size: 13px; font-weight: 800; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .mobileHomeProfileCopy > span { overflow: hidden; color: var(--text-secondary); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.mobileHomeProfile:focus-visible { outline: 3px solid rgba(91,92,230,.4); outline-offset: 3px; border-radius: 12px; }
+.mobileHomeProfile:focus-visible { outline: 3px solid rgba(124,58,237,.4); outline-offset: 3px; border-radius: 12px; }
 .mobileAssistantShortcut { min-height: 40px; gap: 6px; padding: 0 10px; border-radius: 12px; white-space: nowrap; }
 .mobileAssistantShortcut svg { width: 17px; height: 17px; }
 .mobileHeader:has(.mobileHomeHeader) { padding: calc(9px + env(safe-area-inset-top)) 14px; }
@@ -805,13 +807,13 @@
 .notificationBell:hover,
 .notificationBellActive {
   background: #fff;
-  border-color: rgba(91, 92, 230, 0.3);
-  color: #4f46e5;
+  border-color: rgba(124, 58, 237, 0.3);
+  color: #7c3aed;
   transform: translateY(-1px);
 }
 
 .notificationBell:focus-visible {
-  outline: 3px solid rgba(91, 92, 230, 0.25);
+  outline: 3px solid rgba(124, 58, 237, 0.25);
   outline-offset: 3px;
 }
 
@@ -920,7 +922,7 @@
 
 .notificationClose:hover {
   background: #eef2ff;
-  color: #4338ca;
+  color: #6d28d9;
 }
 
 .notificationClose svg {
@@ -943,14 +945,14 @@
   padding: 5px 0;
   border: 0;
   background: transparent;
-  color: #4f46e5;
+  color: #7c3aed;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .notificationToolbar button:hover {
-  color: #3730a3;
+  color: #5b21b6;
 }
 
 .notificationList {
@@ -996,7 +998,7 @@
   height: 36px;
   border-radius: 12px;
   background: #eef2ff;
-  color: #4f46e5;
+  color: #7c3aed;
 }
 
 .notificationTypeIcon svg {
@@ -1011,7 +1013,7 @@
 
 .type_info {
   background: #eef2ff;
-  color: #4f46e5;
+  color: #7c3aed;
 }
 
 .type_success {
@@ -1088,7 +1090,7 @@
   margin-bottom: 13px;
   border-radius: 15px;
   background: #eef2ff;
-  color: #4f46e5;
+  color: #7c3aed;
 }
 
 .notificationEmptyIcon svg {
@@ -1134,7 +1136,7 @@
   margin-top: 16px;
   padding: 0 17px;
   border-radius: 11px;
-  background: #4f46e5;
+  background: #7c3aed;
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -1142,7 +1144,7 @@
 }
 
 .notificationAction:hover {
-  background: #4338ca;
+  background: #6d28d9;
 }
 
 .notificationStatus {
@@ -1160,7 +1162,7 @@
 .notificationStatus button {
   border: 0;
   background: transparent;
-  color: #4f46e5;
+  color: #7c3aed;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -1192,12 +1194,12 @@
 }
 
 .notificationFooter button {
-  color: #4f46e5;
+  color: #7c3aed;
   cursor: pointer;
 }
 
 .notificationFooter button:hover {
-  color: #3730a3;
+  color: #5b21b6;
 }
 
 .notificationFooter svg {
@@ -1307,8 +1309,8 @@
 }
 
 .brandTrace { color: #0f172a; }
-.brandMind { color: #20B8FF; }
-.mobileBrandName { display: inline-flex; align-items: center; color: #0f172a; }
+.brandMind { color: #7c3aed; }
+.mobileBrandName { display: inline-flex; align-items: center; color: #0f172a; font-family: var(--font-sora), Geist, Inter, ui-sans-serif, system-ui, sans-serif; font-weight: 600; letter-spacing: -0.5px; }
 
 .profileAvatarImage {
   width: 100%;
@@ -1336,7 +1338,7 @@
 .notificationItem { background: var(--tm-card); }
 .notificationItem:hover { background: var(--tm-card-soft); }
 .notificationUnread { background: var(--tm-brand-soft); }
-.notificationUnread:hover { background: rgba(91,92,230,.14); }
+.notificationUnread:hover { background: rgba(124,58,237,.14); }
 .notificationTypeIcon,
 .notificationEmptyIcon { background: var(--tm-brand-soft); color: var(--tm-brand); }
 .notificationBadge { border-color: var(--tm-card); }
@@ -1353,7 +1355,7 @@
   border: 1px solid rgba(124, 117, 248, 0.18);
   background:
     radial-gradient(circle at 50% 46%, rgba(124, 117, 248, 0.16), transparent 60%),
-    linear-gradient(160deg, rgba(91, 92, 230, 0.06), rgba(32, 184, 255, 0.05));
+    linear-gradient(160deg, rgba(124, 58, 237, 0.06), rgba(32, 184, 255, 0.05));
 }
 .neuralGlow {
   position: absolute;

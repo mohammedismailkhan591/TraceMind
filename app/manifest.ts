@@ -7,11 +7,11 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Your personal memory and reminder workspace.",
     start_url: "/",
     display: "standalone",
-    background_color: "#07102f",
-    theme_color: "#0d1b48",
+    background_color: "#080b24",
+    theme_color: "#080b24",
     icons: [
-      { src: "/tracemind-brain-logo.webp", sizes: "192x192", type: "image/webp", purpose: "any" },
-      { src: "/tracemind-brain-logo.webp", sizes: "512x512", type: "image/webp", purpose: "maskable" },
+      { src: "/tracemind-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+      { src: "/tracemind-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
     ],
   };
 }

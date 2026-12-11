@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "../../../../lib/supabase/server";
+import { retrieveRelevantMemories, buildMemoryContext, stripCitationMarkers, validateCitationIds } from "../../../../lib/memory-retrieval";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
+type MemoryCitation = { id: string; title: string; url: string };
 
 function errorResponse(error: string, status: number) {
   return NextResponse.json({ error }, { status });
@@ -43,7 +45,7 @@ export async function POST(request: Request) {
 
       const { data: previousMessages, error: historyError } = await supabase
         .from("assistant_messages")
-        .select("role, content")
+        .select("role, content, references")
         .eq("conversation_id", conversationId)
         .eq("user_id", user.id)
         .in("role", ["user", "assistant"])
@@ -56,8 +58,6 @@ export async function POST(request: Request) {
         .map((item) => ({ role: item.role as ChatMessage["role"], content: item.content }));
     }
 
-    // Each lookup is explicitly scoped to the authenticated owner; RLS remains
-    // the second layer of protection. Keep this context small and text-only.
     const now = new Date().toISOString();
     const [memoriesResult, remindersResult, eventsResult, tasksResult, opportunitiesResult, achievementsResult] = await Promise.all([
       supabase.from("memories").select("title,summary,content,category,deadline,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(8),
@@ -67,7 +67,12 @@ export async function POST(request: Request) {
       supabase.from("opportunities").select("title,organization,description,category,status,priority,deadline,personal_notes").eq("user_id", user.id).order("deadline", { ascending: true, nullsFirst: false }).limit(6),
       supabase.from("achievements").select("title,description,organization,achieved_at,category").eq("user_id", user.id).order("achieved_at", { ascending: false }).limit(6),
     ]);
+
+    const relevantMemories = await retrieveRelevantMemories(supabase, user.id, message);
+    const { contextText: memoryContextText, citations: memoryCitations } = buildMemoryContext(relevantMemories);
+
     const context = {
+      relevant_memories: relevantMemories,
       recent_memories: memoriesResult.data || [],
       upcoming_reminders: remindersResult.data || [],
       upcoming_calendar_events: eventsResult.data || [],
@@ -75,7 +80,7 @@ export async function POST(request: Request) {
       opportunities: opportunitiesResult.data || [],
       recent_achievements: achievementsResult.data || [],
     };
-    // Clip free-text fields and total context to avoid oversized provider requests.
+
     const contextText = JSON.stringify(context, (_key, value) =>
       typeof value === "string" ? value.slice(0, 700) : value
     ).slice(0, 14_000);
@@ -85,10 +90,14 @@ export async function POST(request: Request) {
       return errorResponse("AI is not configured. Add OPENROUTER_API_KEY to the server environment.", 503);
     }
 
+    const citationInstruction = memoryCitations.length > 0
+      ? `\n\nRelevant memories (numbered for citation):\n${memoryContextText}\n\nWhen you use information from the relevant memories above, cite them using the marker [^N] where N is the memory number (1-${memoryCitations.length}). Only cite memories you actually reference.`
+      : "";
+
     const messages = [
       {
         role: "system" as const,
-        content: `You are TraceMind AI, a thoughtful assistant for organizing ideas and answering questions. Be clear, useful, and concise. The following private TraceMind data belongs only to the authenticated user. Use it when relevant, distinguish facts from suggestions, and say when the requested information is not present.\n\nUser's TraceMind context (JSON):\n${contextText}`,
+        content: `You are TraceMind AI, a thoughtful assistant for organizing ideas and answering questions. Be clear, useful, and concise. The following private TraceMind data belongs only to the authenticated user. Use it when relevant, distinguish facts from suggestions, and say when the requested information is not present.${citationInstruction}\n\nUser's TraceMind context (JSON):\n${contextText}`,
       },
       ...history.map((item) => ({
         role: item.role === "assistant" ? ("assistant" as const) : ("user" as const),
@@ -171,6 +180,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: messageForUser, conversationId }, { status });
     }
 
+    const cleanReply = stripCitationMarkers(assistantReply);
+    const allowedIds = relevantMemories.map((m) => m.id);
+    const validatedCitations = validateCitationIds(memoryCitations, allowedIds);
+
     if (!conversationId) {
       const title = message.length > 72 ? `${message.slice(0, 69)}…` : message;
       const { data: conversation, error } = await supabase
@@ -182,17 +195,21 @@ export async function POST(request: Request) {
       conversationId = conversation.id;
     }
 
-    const { error: saveError } = await supabase
+    const { data: insertedMessages, error: saveError } = await supabase
       .from("assistant_messages")
       .insert([
         { conversation_id: conversationId, user_id: user.id, role: "user", content: message },
-        { conversation_id: conversationId, user_id: user.id, role: "assistant", content: assistantReply },
-      ]);
+        { conversation_id: conversationId, user_id: user.id, role: "assistant", content: cleanReply, references: validatedCitations },
+      ])
+      .select("id, role");
 
     if (saveError) {
       console.error("Could not save TraceMind assistant messages:", saveError.message);
       return errorResponse("The reply was generated, but the conversation could not be saved.", 500);
     }
+
+    const assistantMessage = insertedMessages?.find((m) => m.role === "assistant");
+    const assistantMessageId = assistantMessage?.id;
 
     const { error: updateError } = await supabase
       .from("assistant_conversations")
@@ -201,7 +218,12 @@ export async function POST(request: Request) {
       .eq("user_id", user.id);
     if (updateError) console.error("Could not update assistant conversation timestamp:", updateError.message);
 
-    return NextResponse.json({ conversationId, reply: assistantReply });
+    return NextResponse.json({
+      conversationId,
+      reply: cleanReply,
+      references: validatedCitations,
+      assistantMessageId,
+    });
   } catch (error) {
     console.error("TraceMind assistant request failed:", error instanceof Error ? error.message : "Unknown error");
     return errorResponse("Could not send your message. Please try again.", 500);

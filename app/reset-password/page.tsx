@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "../../lib/supabase";
-import BrandEmblem from "../../components/BrandEmblem";
+import TraceMindLogo from "../../components/TraceMindLogo";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -367,9 +367,10 @@ if (code) {
         }
 
         .brand-name {
+          font-family: var(--font-sora), Geist, Inter, ui-sans-serif, system-ui, sans-serif;
           font-size: 25px;
-          font-weight: 800;
-          letter-spacing: -1.1px;
+          font-weight: 600;
+          letter-spacing: -0.5px;
         }
 
         .brand-name span {
@@ -782,7 +783,7 @@ if (code) {
       <div className="layout">
        <Link href="/" className="brand" aria-label="TraceMind home">
   <span className="brand-mark">
-    <BrandEmblem />
+    <TraceMindLogo />
   </span>
 
   <span className="brand-name">

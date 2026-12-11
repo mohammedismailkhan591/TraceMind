@@ -6,7 +6,8 @@ import { createClient } from "../../lib/supabase";
 import styles from "./assistant.module.css";
 
 type Conversation = { id: string; title: string; updated_at: string };
-type Message = { id: string; role: "user" | "assistant"; content: string; pending?: boolean };
+type MemoryReference = { id: string; title: string; url: string };
+type Message = { id: string; role: "user" | "assistant"; content: string; pending?: boolean; references?: MemoryReference[] };
 
 const suggestions = [
   { icon: "✧", title: "Summarize my recent memories", prompt: "Summarize my recent memories." },
@@ -57,7 +58,7 @@ export default function AssistantPage() {
           setConversationId(list[0].id);
           setLoadingMessages(true);
           const { data, error: messagesError } = await supabase.current
-            .from("assistant_messages").select("id, role, content")
+            .from("assistant_messages").select("id, role, content, references")
             .eq("conversation_id", list[0].id).order("created_at", { ascending: true });
           if (messagesError) throw messagesError;
           if (active) setMessages((data || []) as Message[]);
@@ -87,7 +88,7 @@ export default function AssistantPage() {
     setError("");
     setLoadingMessages(true);
     const { data, error: queryError } = await supabase.current.from("assistant_messages")
-      .select("id, role, content").eq("conversation_id", conversation.id).order("created_at", { ascending: true });
+      .select("id, role, content, references").eq("conversation_id", conversation.id).order("created_at", { ascending: true });
     if (queryError) setError("Could not load this conversation.");
     else setMessages((data || []) as Message[]);
     setLoadingMessages(false);
@@ -112,7 +113,7 @@ export default function AssistantPage() {
       setConversationId(result.conversationId);
       setMessages((current) => [
         ...current.map((item) => item.id === optimisticId ? { ...item, pending: false } : item),
-        { id: `assistant-${Date.now()}`, role: "assistant", content: result.reply },
+        { id: `assistant-${Date.now()}`, role: "assistant", content: result.reply, references: result.references },
       ]);
       await loadConversations();
     } catch (sendError) {
@@ -217,6 +218,16 @@ export default function AssistantPage() {
                       <div className={styles.messageContent}>
                         <div className={styles.messageByline}>{message.role === "user" ? "You" : "TraceMind"}{message.pending && <small>Sending…</small>}</div>
                         <div className={styles.messageBubble}><p>{message.content}</p></div>
+                        {message.role === "assistant" && message.references && message.references.length > 0 && (
+                          <div className={styles.messageReferences}>
+                            {message.references.map((ref) => (
+                              <Link key={ref.id} href={ref.url as any} className={styles.referenceChip} title={`Open memory: ${ref.title}`}>
+                                <span className={styles.referenceIcon} aria-hidden="true">🔗</span>
+                                <span className={styles.referenceTitle}>{ref.title}</span>
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                         {message.role === "assistant" && !message.pending && <div className={styles.messageActions}>
                           <button type="button" onClick={() => void copyMessage(message)} aria-label="Copy response" title={copiedId === message.id ? "Copied" : "Copy response"}><CopyIcon />{copiedId === message.id && <span>Copied</span>}</button>
                           {isLastAssistant && previousUser && <button type="button" onClick={() => void sendMessage(undefined, previousUser.content)} disabled={sending} title="Regenerate response"><RegenerateIcon /><span>Regenerate</span></button>}

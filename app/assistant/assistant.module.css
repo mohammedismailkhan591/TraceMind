@@ -42,9 +42,9 @@
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid rgba(104,91,239,.2);
-  background: linear-gradient(145deg,#f2efff,#edf0ff);
-  color: #5c4ddd;
+  border: 1px solid transparent;
+  background: linear-gradient(145deg,#8b5cf6,#6d28d9);
+  color: #fff;
 }
 .assistantMark { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 5px 14px rgba(79,70,229,.1); }
 .assistantMark svg,.welcomeMark svg,.messageAvatar svg,.mobileTitleMark svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -172,6 +172,18 @@
 .messageActions button:hover { border-color: var(--tm-border); background: var(--tm-card); color: var(--tm-brand); }
 .messageActions button:disabled { cursor: wait; opacity: .55; }
 .messageActions svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Memory reference citations */
+.messageReferences { display: inline-flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0 2px; }
+.referenceChip { display: inline-flex; align-items: center; gap: 5px; max-width: 280px; padding: 4px 8px 4px 6px; border: 1px solid var(--tm-border); border-radius: 999px; background: var(--tm-card); color: var(--tm-secondary); text-decoration: none; font-size: 11px; font-weight: 600; line-height: 1; box-shadow: 0 2px 6px rgba(15,23,42,.03); transition: border-color .16s ease, background .16s ease, color .16s ease, transform .16s ease; }
+.referenceChip:hover { border-color: var(--tm-brand); background: var(--tm-brand-soft); color: var(--tm-brand); transform: translateY(-1px); }
+.referenceChip:focus-visible { outline: 2px solid var(--tm-brand); outline-offset: 2px; }
+.referenceIcon { flex: 0 0 auto; font-size: 9px; line-height: 1; }
+.referenceTitle { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+:global(html[data-theme="dark"]) .referenceChip { background: #151f32; border-color: rgba(255,255,255,.1); }
+:global(html[data-theme="dark"]) .referenceChip:hover { background: var(--tm-brand-soft); border-color: var(--tm-brand); }
+
 .typing,.loadingConversation { display: flex; align-items: center; gap: 9px; align-self: flex-start; margin: 12px auto 0; color: var(--tm-muted); font-size: 11px; }
 .typingDots { display: inline-flex; align-items: center; gap: 4px; }
 .typingDots i { width: 5px; height: 5px; border-radius: 50%; background: var(--tm-brand); animation: dot 1s infinite ease-in-out; }
@@ -197,7 +209,7 @@
 .signInCard > p:not(.eyebrow) { max-width: 350px; margin: 10px 0 21px; color: var(--tm-muted); font-size: 13px; line-height: 1.7; }
 .primaryAction { display: inline-flex; min-height: 43px; align-items: center; justify-content: center; padding: 0 17px; border-radius: 11px; background: linear-gradient(135deg,#685be9,#5143cc); color: #fff; font-size: 12px; font-weight: 750; text-decoration: none; box-shadow: 0 7px 17px rgba(79,70,229,.2); }
 .drawerBackdrop { display: none; }
-:global(html[data-theme="dark"]) .assistantMark,:global(html[data-theme="dark"]) .welcomeMark,:global(html[data-theme="dark"]) .messageAvatar,:global(html[data-theme="dark"]) .mobileTitleMark { border-color: rgba(149,143,255,.24); background: #242044; color: #c4bfff; }
+:global(html[data-theme="dark"]) .assistantMark,:global(html[data-theme="dark"]) .welcomeMark,:global(html[data-theme="dark"]) .messageAvatar,:global(html[data-theme="dark"]) .mobileTitleMark { border-color: transparent; background: linear-gradient(145deg,#7c75f8,#5b21b6); color: #fff; }
 :global(html[data-theme="dark"]) .messageBubble { background: #151f32; }
 :global(html[data-theme="dark"]) .userMessage .messageBubble { background: linear-gradient(135deg,#6559d7,#4b3fba); }
 :global(html[data-theme="dark"]) .errorMessage { border-color: rgba(248,113,113,.25); background: rgba(127,29,29,.24); color: #fca5a5; }

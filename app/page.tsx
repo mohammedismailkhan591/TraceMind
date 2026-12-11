@@ -145,7 +145,10 @@ export default function HomePage() {
           error: userError,
         } = await supabase.auth.getUser();
 
-        if (userError) {
+        const sessionMissing =
+          userError?.name === "AuthSessionMissingError" ||
+          userError?.message?.includes("Auth session missing");
+        if (userError && !sessionMissing) {
           throw userError;
         }
 

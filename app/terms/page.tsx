@@ -2,8 +2,8 @@ export default function TermsPage() {
   return (
     <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)] px-6 py-16">
       <div className="max-w-3xl mx-auto">
-        <a href="/" className="text-[var(--brand)] font-bold text-xl">
-          TraceMind
+        <a href="/" className="tm-wordmark text-[var(--brand)] font-bold text-xl">
+          <span style={{ color: "var(--foreground)" }}>Trace</span>Mind
         </a>
 
         <h1 className="text-4xl font-bold mt-12 mb-4">

@@ -1,17 +1,25 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
+import { Sora } from "next/font/google";
 import "./globals.css";
 import "./tm-unified.css";
 import AppShell from "../components/AppShell";
 import ThemeProvider from "../components/ThemeProvider";
 import StartupIntro from "../components/StartupIntro";
 
+const sora = Sora({
+  subsets: ["latin"],
+  weight: ["600"],
+  variable: "--font-sora",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "TraceMind",
   applicationName: "TraceMind",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "TraceMind", statusBarStyle: "default" },
-  icons: { icon: "/tracemind-brain-logo.webp", apple: "/tracemind-brain-logo.webp" },
+  icons: { icon: "/tracemind-icon.svg", apple: "/tracemind-icon.svg" },
 };
 
 export default function RootLayout({
@@ -20,7 +28,7 @@ export default function RootLayout({
   children: ReactNode;
 }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" data-tm-splash="active" suppressHydrationWarning>
+    <html lang="en" className={sora.variable} data-scroll-behavior="smooth" data-tm-splash="active" suppressHydrationWarning>
       <head>
         <link rel="preload" href="/tracemind-ai-head.webp" as="image" type="image/webp" fetchPriority="high" />
         <script

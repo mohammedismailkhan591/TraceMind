@@ -209,7 +209,7 @@
 
 .mobileMenuActions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-top: 10px;
   padding-top: 12px;
@@ -322,7 +322,7 @@
 .heroTitle {
   margin-top: 26px;
   font-family: var(--font-sora), Geist, Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: clamp(2.7rem, 5.4vw, 4.35rem);
+  font-size: clamp(2.45rem, 5.4vw, 4.35rem);
   font-weight: 600;
   line-height: 1.04;
   letter-spacing: -0.035em;
@@ -587,7 +587,7 @@
 
 .previewStats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 12px;
 }
@@ -765,7 +765,7 @@
 
 .featureGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(252px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(252px, 100%), 1fr));
   gap: 18px;
   margin-top: 54px;
 }
@@ -827,7 +827,7 @@
 
 .stepGrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
   margin-top: 54px;
 }
@@ -923,7 +923,7 @@
 
 .audienceGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -1067,6 +1067,44 @@
   font-size: 13px;
 }
 
+/* ---------- Overflow hardening (renders identically at desktop widths) ---------- */
+
+.heroGrid > *,
+.heroVisual,
+.previewWindow,
+.previewSearch,
+.previewTop,
+.previewStat,
+.previewRow,
+.previewSpotlight,
+.featureCard,
+.stepCard,
+.audienceCard,
+.aboutCopy,
+.ctaPanel,
+.footerGrid > *,
+.mobileMenuActions > * {
+  min-width: 0;
+}
+
+.previewSearch span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewSearch kbd,
+.windowDots,
+.previewBadge {
+  flex: 0 0 auto;
+}
+
+.btnPrimary,
+.btnGhost {
+  max-width: 100%;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1080px) {
@@ -1075,7 +1113,7 @@
   }
 
   .stepGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1085,7 +1123,7 @@
   }
 
   .heroGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 76px;
     text-align: center;
   }
@@ -1104,10 +1142,35 @@
     max-width: 640px;
     margin: 0 auto;
     width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .heroVisualGlow {
+    inset: 8% 0 -6% 0;
+  }
+
+  .floatingChip {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    max-width: 100%;
+  }
+
+  .floatingChipTop {
+    order: -1;
+    align-self: flex-end;
+  }
+
+  .floatingChipBottom {
+    align-self: flex-start;
   }
 
   .aboutGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 40px;
   }
 
@@ -1136,20 +1199,12 @@
   }
 
   .footerGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 34px;
   }
 
   .ctaPanel {
     padding: 54px 24px;
-  }
-
-  .floatingChipTop {
-    right: 4px;
-  }
-
-  .floatingChipBottom {
-    left: 4px;
   }
 }
 
@@ -1173,11 +1228,11 @@
 
   .stepGrid,
   .audienceGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .previewStats {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
 
@@ -1203,6 +1258,39 @@
 
   .floatingChip small {
     display: none;
+  }
+
+  .navInner {
+    gap: 12px;
+  }
+
+  .previewStat span {
+    font-size: 9.5px;
+    letter-spacing: 0.01em;
+  }
+
+  .previewRow,
+  .previewSpotlight {
+    flex-wrap: wrap;
+  }
+
+  .previewRowText strong {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .previewPill {
+    margin-left: auto;
+  }
+
+  .ctaPanel .btnPrimary {
+    width: 100%;
+  }
+
+  .mobileMenuActions .getStartedLink,
+  .mobileLoginLink {
+    padding: 0 12px;
   }
 }
 

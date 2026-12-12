@@ -184,6 +184,7 @@ export async function POST(request: Request) {
     const allowedIds = relevantMemories.map((m) => m.id);
     const validatedCitations = validateCitationIds(memoryCitations, allowedIds);
 
+    let createdConversation = false;
     if (!conversationId) {
       const title = message.length > 72 ? `${message.slice(0, 69)}…` : message;
       const { data: conversation, error } = await supabase
@@ -191,20 +192,52 @@ export async function POST(request: Request) {
         .insert({ user_id: user.id, title })
         .select("id")
         .single();
-      if (error || !conversation) return errorResponse("The reply was generated, but the conversation could not be saved.", 500);
+      if (error || !conversation) {
+        console.error("TraceMind assistant: failed to create conversation:", {
+          code: error?.code,
+          message: error?.message,
+          details: error?.details,
+          hint: error?.hint,
+        });
+        return errorResponse("The reply was generated, but the conversation could not be saved.", 500);
+      }
       conversationId = conversation.id;
+      createdConversation = true;
     }
 
     const { data: insertedMessages, error: saveError } = await supabase
       .from("assistant_messages")
       .insert([
-        { conversation_id: conversationId, user_id: user.id, role: "user", content: message },
+        { conversation_id: conversationId, user_id: user.id, role: "user", content: message, references: [] },
         { conversation_id: conversationId, user_id: user.id, role: "assistant", content: cleanReply, references: validatedCitations },
       ])
       .select("id, role");
 
     if (saveError) {
-      console.error("Could not save TraceMind assistant messages:", saveError.message);
+      console.error("TraceMind assistant: failed to save messages:", {
+        code: saveError.code,
+        message: saveError.message,
+        details: saveError.details,
+        hint: saveError.hint,
+        conversationId,
+        createdConversation,
+      });
+      if (createdConversation) {
+        const { error: cleanupError } = await supabase
+          .from("assistant_conversations")
+          .delete()
+          .eq("id", conversationId)
+          .eq("user_id", user.id);
+        if (cleanupError) {
+          console.error("TraceMind assistant: failed to remove unsaved conversation:", {
+            code: cleanupError.code,
+            message: cleanupError.message,
+            details: cleanupError.details,
+            hint: cleanupError.hint,
+            conversationId,
+          });
+        }
+      }
       return errorResponse("The reply was generated, but the conversation could not be saved.", 500);
     }
 

@@ -1,26 +1,57 @@
 -- TraceMind memory search RPC for AI Assistant citations
 -- Phase 1A-1: Keyword-based memory retrieval
 -- Run this in Supabase SQL Editor after existing schema.
+--
+-- Security model:
+-- - SECURITY INVOKER: executes with the caller's privileges, so the
+--   memories RLS policy (auth.uid() = user_id) also applies.
+-- - No user-id parameter: the owner is derived from auth.uid() (the
+--   caller's JWT), so a caller cannot name another user.
+-- - Explicit column list only (no m.*): returns exactly the fields the
+--   Assistant needs; user_id, embedding, metadata, etc. are not exposed.
+-- - EXECUTE is revoked from PUBLIC and anon, granted to authenticated.
+
+-- Remove the earlier 3-argument SECURITY DEFINER draft if it was ever applied.
+drop function if exists public.search_user_memories(uuid, text, int);
 
 create or replace function public.search_user_memories(
-  p_user_id uuid,
   p_query text,
   p_limit int default 5
 )
-returns setof public.memories
+returns table (
+  id uuid,
+  title text,
+  summary text,
+  content text,
+  category text,
+  created_at timestamptz
+)
 language plpgsql
-security definer
+security invoker
 set search_path = public, pg_temp
 as $$
 declare
+  v_user_id uuid;
   v_query text;
   v_limit int;
   v_tsquery text;
 begin
+  -- Owner comes from the caller's JWT, never from a parameter.
+  v_user_id := auth.uid();
+  if v_user_id is null then
+    return query
+    select m.id, m.title, m.summary, m.content, m.category, m.created_at
+    from public.memories as m
+    where false;
+  end if;
+
   -- Handle empty or whitespace-only queries
   v_query := trim(coalesce(p_query, ''));
   if v_query = '' then
-    return query select * from public.memories where false;
+    return query
+    select m.id, m.title, m.summary, m.content, m.category, m.created_at
+    from public.memories as m
+    where false;
   end if;
 
   -- Clamp limit to reasonable bounds (1-20)
@@ -30,11 +61,13 @@ begin
   -- plainto_tsquery handles quoting/escaping and treats input as plain text
   v_tsquery := plainto_tsquery('english', v_query);
 
-  -- Search memories owned by the specified user
+  -- Search only the authenticated caller's own memories.
+  -- SECURITY INVOKER means the memories RLS policy enforces the same
+  -- user_id = auth.uid() restriction a second time at the table level.
   return query
-  select m.*
-  from public.memories m
-  where m.user_id = p_user_id
+  select m.id, m.title, m.summary, m.content, m.category, m.created_at
+  from public.memories as m
+  where m.user_id = v_user_id
     and (
       to_tsvector('english', coalesce(m.title, '') || ' ' || coalesce(m.summary, '') || ' ' || coalesce(m.content, '')) @@ v_tsquery
       or m.title ilike '%' || v_query || '%'
@@ -52,8 +85,10 @@ begin
 end;
 $$;
 
--- Grant execute to authenticated users
-grant execute on function public.search_user_memories(uuid, text, int) to authenticated;
+-- Least-privilege execution: authenticated callers only.
+revoke all on function public.search_user_memories(text, int) from public;
+revoke all on function public.search_user_memories(text, int) from anon;
+grant execute on function public.search_user_memories(text, int) to authenticated;
 
 -- Optional: Create a GIN index for faster full-text search if not exists
 create index if not exists memories_fts_idx on public.memories

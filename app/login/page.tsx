@@ -38,7 +38,16 @@ export default function Login() {
       return;
     }
 
-    window.location.href = "/dashboard";
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get("next");
+    const safeNext =
+      next &&
+      next.startsWith("/") &&
+      !next.startsWith("//") &&
+      !next.includes("\\")
+        ? next
+        : "/dashboard";
+    window.location.href = safeNext;
   };
 
   const handleGoogleLogin = async () => {

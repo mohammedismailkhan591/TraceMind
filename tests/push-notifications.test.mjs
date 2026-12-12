@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { getVapidConfig, normalizePushSubscription } from "../lib/push/config.js";
+import { getVapidConfig, getVapidPublicKey, normalizePushSubscription } from "../lib/push/config.js";
 
 test("VAPID configuration rejects missing values and invalid subjects", () => {
   assert.throws(() => getVapidConfig({}), /NEXT_PUBLIC_VAPID_PUBLIC_KEY/);
@@ -9,6 +9,12 @@ test("VAPID configuration rejects missing values and invalid subjects", () => {
   assert.equal(getVapidConfig(validKeys).subject, "mailto:alerts@example.com");
   assert.throws(() => getVapidConfig({ ...validKeys, VAPID_SUBJECT: "javascript:alert(1)" }), /VAPID_SUBJECT/);
   assert.throws(() => getVapidConfig({ ...validKeys, VAPID_PRIVATE_KEY: "short" }), /VAPID_PRIVATE_KEY/);
+});
+
+test("client-safe public key accessor returns null instead of throwing when unconfigured", () => {
+  assert.equal(getVapidPublicKey({}), null);
+  assert.equal(getVapidPublicKey({ NEXT_PUBLIC_VAPID_PUBLIC_KEY: "short" }), null);
+  assert.equal(getVapidPublicKey({ NEXT_PUBLIC_VAPID_PUBLIC_KEY: "A".repeat(87) }), "A".repeat(87));
 });
 
 test("push subscription creation normalizes expiry and binds the authenticated user", () => {

@@ -1,4 +1,3 @@
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type RetrievedMemory = {
@@ -22,7 +21,6 @@ const DEFAULT_LIMIT = 5;
 
 export async function retrieveRelevantMemories(
   supabase: SupabaseClient,
-  userId: string,
   query: string,
   limit: number = DEFAULT_LIMIT
 ): Promise<RetrievedMemory[]> {
@@ -32,8 +30,10 @@ export async function retrieveRelevantMemories(
   const clampedLimit = Math.max(1, Math.min(20, limit));
 
   try {
+    // No user-id parameter: the RPC derives the owner from auth.uid()
+    // (the authenticated session behind this server client), so a caller
+    // can never name another user.
     const { data, error } = await supabase.rpc("search_user_memories", {
-      p_user_id: userId,
       p_query: trimmed,
       p_limit: clampedLimit,
     });

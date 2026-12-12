@@ -23,7 +23,7 @@ import {
   normalizeIsRead,
 } from "../lib/notifications";
 import { checkAndRecoverPushSubscription } from "../lib/push/client";
-import { getVapidConfig } from "../lib/push/config.js";
+import { getVapidPublicKey } from "../lib/push/config.js";
 
 export type { NotificationItem, NotificationType };
 export { normalizeIsRead, normalizeNotification, calculateUnreadCount };
@@ -42,7 +42,7 @@ const navigationGroups: Array<{ label: string; items: NavItem[] }> = [
   {
     label: "WORKSPACE",
     items: [
-      { name: "Home", href: "/", icon: HomeIcon },
+      { name: "Home", href: "/dashboard", icon: HomeIcon },
       { name: "Search", href: "/search", icon: SearchIcon },
       { name: "Capture", href: "/capture", icon: MemoryIcon },
       { name: "Memories", href: "/memories", icon: MemoryIcon },
@@ -228,7 +228,17 @@ export default function AppShell({ children }: AppShellProps) {
           return;
         }
 
-        const { publicKey } = getVapidConfig();
+        // Client code only has the public key (private key/subject are
+        // server-only env vars). Skip quietly when push is not configured
+        // instead of throwing.
+        const publicKey = getVapidPublicKey();
+        if (!publicKey) {
+          if (active) {
+            setPushRecoveryAttempted(true);
+            console.info("Push subscription recovery skipped: NEXT_PUBLIC_VAPID_PUBLIC_KEY is not configured.");
+          }
+          return;
+        }
         const result = await checkAndRecoverPushSubscription(publicKey);
 
         if (active) {
@@ -888,7 +898,9 @@ export default function AppShell({ children }: AppShellProps) {
     };
   }, [signedIn]);
 
-  if (isAuthPage) return <>{children}</>;
+  const isPublicLanding = pathname === "/" && signedIn !== true;
+
+  if (isAuthPage || isPublicLanding) return <>{children}</>;
 
   return (
     <div className={styles.shell}>
@@ -978,7 +990,7 @@ export default function AppShell({ children }: AppShellProps) {
       <Link href="/assistant" className={styles.desktopAssistantFloating} aria-label="AI Assistant" title="AI Assistant"><AssistantIcon /></Link>
 
       <header className={styles.mobileHeader}>
-        {pathname === "/" ? (
+        {pathname === "/" || pathname === "/dashboard" ? (
           <div className={styles.mobileHomeHeader}>
             <Link href="/" className={styles.mobileHomeBrand} aria-label="TraceMind home" data-logo-root="true">
               <span className={styles.mobileHomeBrandMark} data-logo-part="mark" aria-hidden="true"><TraceMindLogo /></span>
@@ -1065,11 +1077,11 @@ export default function AppShell({ children }: AppShellProps) {
         aria-label="Mobile navigation"
       >
         <Link
-          href="/"
+          href="/dashboard"
           className={`${styles.mobileNavItem} ${
-            pathname === "/" ? styles.mobileNavActive : ""
+            pathname === "/" || pathname === "/dashboard" ? styles.mobileNavActive : ""
           }`}
-          aria-current={pathname === "/" ? "page" : undefined}
+          aria-current={pathname === "/" || pathname === "/dashboard" ? "page" : undefined}
         >
           <HomeIcon />
           <span>Home</span>

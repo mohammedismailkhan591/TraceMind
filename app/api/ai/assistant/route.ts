@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       supabase.from("achievements").select("title,description,organization,achieved_at,category").eq("user_id", user.id).order("achieved_at", { ascending: false }).limit(6),
     ]);
 
-    const relevantMemories = await retrieveRelevantMemories(supabase, user.id, message);
+    const relevantMemories = await retrieveRelevantMemories(supabase, message);
     const { contextText: memoryContextText, citations: memoryCitations } = buildMemoryContext(relevantMemories);
 
     const context = {
